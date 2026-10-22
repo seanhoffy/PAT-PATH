@@ -14,41 +14,57 @@ const bucketLabelForValue = (buckets, value) => {
 };
 
 // Scenario Explorer distribution chart — histogram of all 100,000 simulated
-// Effective Demand outcomes, with the Conservative/Moderate/Optimistic
+// Effective Demand outcomes, with the Lower Bound/Base Case/Upper Bound
 // figures marked. Shows the shape the Monte Carlo simulation actually
 // produced, in contrast to the two old columns which sat far outside
-// anything a realistic simulation would produce.
+// anything a realistic simulation would produce. The bar heights are shown
+// as a percent of all simulation runs rather than a raw count, so the chart
+// reads the same regardless of how many runs were simulated.
 const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optimistic }) => {
     const buckets = buildHistogramBuckets(simulationRuns, 25);
-    const data = buckets.map((b) => ({ label: bucketLabel(b), count: b.count }));
+    const totalRuns = simulationRuns.length || 1;
+    const data = buckets.map((b) => ({ label: bucketLabel(b), pct: Math.round((b.count / totalRuns) * 1000) / 10 }));
 
     return (
         <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
             <Typography variant="h5" sx={{ mb: 2 }}>Demand Distribution (100,000 Simulations)</Typography>
-            <Box sx={{ width: '100%', height: 380 }}>
+            <Box sx={{ width: '100%', height: 460 }}>
                 <ResponsiveContainer>
-                    <BarChart data={data} margin={{ bottom: 40 }}>
+                    <BarChart data={data} margin={{ bottom: 80, left: 10 }}>
                         <CartesianGrid strokeDasharray="3 3" />
-                        <XAxis dataKey="label" angle={-45} textAnchor="end" interval={2} height={60} tick={{ fontSize: 11 }} />
-                        <YAxis allowDecimals={false} />
-                        <Tooltip formatter={(value) => [`${value} of 100,000 runs`, 'Count']} />
-                        <Bar dataKey="count" fill={COLORS.primary} />
+                        <XAxis
+                            dataKey="label"
+                            angle={-45}
+                            textAnchor="end"
+                            interval={2}
+                            height={60}
+                            tick={{ fontSize: 16 }}
+                            label={{ value: 'Effective Demand', position: 'bottom', offset: 35, fontSize: 16 }}
+                        />
+                        <YAxis
+                            allowDecimals={false}
+                            tickFormatter={(value) => `${value}%`}
+                            tick={{ fontSize: 16 }}
+                            label={{ value: 'Percent of Simulations', angle: -90, position: 'insideLeft', style: { textAnchor: 'middle' }, fontSize: 16 }}
+                        />
+                        <Tooltip formatter={(value) => [`${value}%`, 'Share of runs']} />
+                        <Bar dataKey="pct" fill={COLORS.primary} />
                         <ReferenceLine
                             x={bucketLabelForValue(buckets, conservative.effectiveDemand)}
                             stroke={COLORS.neutralGray}
                             strokeDasharray="4 4"
-                            label={{ value: 'Conservative', position: 'top', fill: COLORS.neutralGray, fontSize: 11 }}
+                            label={{ value: 'Lower Bound', position: 'top', fill: COLORS.neutralGray, fontSize: 13 }}
                         />
                         <ReferenceLine
                             x={bucketLabelForValue(buckets, moderate.effectiveDemand)}
                             stroke={COLORS.black}
-                            label={{ value: 'Moderate', position: 'top', fontSize: 11 }}
+                            label={{ value: 'Base Case', position: 'top', fontSize: 13 }}
                         />
                         <ReferenceLine
                             x={bucketLabelForValue(buckets, optimistic.effectiveDemand)}
                             stroke={COLORS.neutralGray}
                             strokeDasharray="4 4"
-                            label={{ value: 'Optimistic', position: 'top', fill: COLORS.neutralGray, fontSize: 11 }}
+                            label={{ value: 'Upper Bound', position: 'top', fill: COLORS.neutralGray, fontSize: 13 }}
                         />
                     </BarChart>
                 </ResponsiveContainer>

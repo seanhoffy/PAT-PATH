@@ -11,11 +11,9 @@ import StageCapacity from './StageCapacity';
 import InputsRecapTable from './InputsRecapTable';
 import ScenarioExplorerTable from './ScenarioExplorerTable';
 import DemandDistributionChart from './DemandDistributionChart';
-import SensitivityTornadoChart from './SensitivityTornadoChart';
-import FunnelPlot from './FunnelPlot';
 import Callout from './Callout';
-import { useFunnelReducer, getModeratePercents } from './useFunnelReducer';
-import { deriveFunnelCore, buildFunnelScenario, buildFunnelRows, buildPartialFunnelRows, validateFunnelRequiredStages, getStageInputBounds, getStage6SplitSummary } from '../../utils/funnelCalculations';
+import { useFunnelReducer } from './useFunnelReducer';
+import { deriveFunnelCore, buildFunnelScenario, buildPartialFunnelRows, validateFunnelRequiredStages, getStageInputBounds, getStage6SplitFootnote } from '../../utils/funnelCalculations';
 import { STAGE9_MONTE_CARLO_EXPLAINER } from '../../constants/funnelDefaults';
 
 // Top-level container for Stages 4-9. Owns the reducer and composes every
@@ -59,10 +57,8 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     const stage6PreviewRows = buildPartialFunnelRows(funnelInputN, state, 'stage6');
     const stage7PreviewRows = buildPartialFunnelRows(funnelInputN, state, 'stage7');
 
-    const moderatePercents = getModeratePercents(state);
-
-    // Conservative can't exceed the displayed (possibly capacity-capped)
-    // Effective Demand — the simulated Conservative figure is uncapped, so
+    // Lower Bound can't exceed the displayed (possibly capacity-capped)
+    // Effective Demand — the simulated Lower Bound figure is uncapped, so
     // once a capacity cap pulls Effective Demand below it, showing the raw
     // simulated number next to it would read as a lower bound above the
     // estimate. Scoped to this hero display only — the Scenario Explorer
@@ -70,16 +66,6 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     const displayConservative = state.stage8.capacityCapApplied
         ? Math.min(scenario.conservative.effectiveDemand, displayedEffectiveDemand)
         : scenario.conservative.effectiveDemand;
-
-    // Memoized on the primitive Moderate-column percents (not on `scenario`,
-    // which is a fresh object every render) so the funnel plot only gets a
-    // new `rows` reference when a value it actually renders changes — typing
-    // in Conservative/Optimistic cells or Stage 8 fields won't re-render it.
-    const moderateRows = useMemo(
-        () => buildFunnelRows(funnelInputN, moderatePercents).rows,
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-        [funnelInputN, moderatePercents.stage4, moderatePercents.stage5, moderatePercents.stage6, moderatePercents.stage7]
-    );
 
     useEffect(() => {
         if (!onFunnelStateChange) return;
@@ -148,6 +134,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                 stage6={state.stage6}
                 onRowFieldChange={(row, field, value) => dispatch({ type: 'SET_STAGE6_ROW_FIELD', row, field, value })}
                 onSplitChange={(value) => dispatch({ type: 'SET_STAGE6_SPLIT', value })}
+                onClearRow={(row) => dispatch({ type: 'CLEAR_STAGE6_ROW', row })}
                 previewRows={stage6PreviewRows}
             />
 
@@ -200,7 +187,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                         <Box display="flex" alignItems="center" justifyContent="center" gap={3}>
                             <Box sx={{ minWidth: 90 }}>
                                 <Typography variant="caption" sx={{ opacity: 0.85, display: 'block' }}>
-                                    Conservative
+                                    Lower Bound
                                 </Typography>
                                 <Typography variant="h6" fontWeight="bold">
                                     {Number(displayConservative || 0).toLocaleString()}
@@ -214,7 +201,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                             </Typography>
                             <Box sx={{ minWidth: 90 }}>
                                 <Typography variant="caption" sx={{ opacity: 0.85, display: 'block' }}>
-                                    Optimistic
+                                    Upper Bound
                                 </Typography>
                                 <Typography variant="h6" fontWeight="bold">
                                     {Number(scenario.optimistic.effectiveDemand || 0).toLocaleString()}
@@ -228,22 +215,15 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                         )}
                     </Paper>
 
-                    <InputsRecapTable funnelRows={funnelRows} bounds={stageInputBounds} stage6SplitSummary={getStage6SplitSummary(state.stage6)} />
+                    <InputsRecapTable funnelRows={funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(state.stage6)} />
 
                     {!scenario.hasSimulationVariance && (
                         <Alert severity="info" sx={{ mb: 3 }}>
-                            Conservative and Optimistic currently equal the point estimate — add a Low/High range to any stage above to see a realistic spread.
+                            Lower Bound and Upper Bound currently equal the point estimate — add a Low/High range to any stage above to see a realistic spread.
                         </Alert>
                     )}
 
-                    <ScenarioExplorerTable
-                        startN={funnelInputN}
-                        moderatePercents={moderatePercents}
-                        scenarioInputs={state.scenario}
-                        scenario={scenario}
-                        onCellChange={(stage, value) => dispatch({ type: 'SET_SCENARIO_CELL', stage, value })}
-                        onReset={() => dispatch({ type: 'RESET_SCENARIO_EXPLORER' })}
-                    />
+                    <ScenarioExplorerTable scenario={scenario} />
 
                     <Callout title="What is a Monte Carlo simulation?">{STAGE9_MONTE_CARLO_EXPLAINER}</Callout>
 
@@ -253,10 +233,6 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                         moderate={scenario.moderate}
                         optimistic={scenario.optimistic}
                     />
-
-                    <SensitivityTornadoChart tornado={scenario.tornado} pointEstimate={scenario.moderate.effectiveDemand} />
-
-                    <FunnelPlot rows={moderateRows} />
                 </>
             ) : (
                 <Alert severity="info" sx={{ mb: 3 }}>

@@ -16,11 +16,25 @@ const TableHeaderRow = ({ columns, superHeader }) => (
             <TableRow sx={{ backgroundColor: COLORS.primary }}>
                 {columns.map((col, index) => {
                     if (index === superHeader.startIndex) {
+                        const divider = '1px solid rgba(255, 255, 255, 0.4)';
                         return (
                             <TableCell
                                 key={`super-${index}`}
                                 colSpan={superHeader.span}
-                                sx={{ color: COLORS.white, fontWeight: 'bold', textAlign: 'center', borderBottom: '1px solid rgba(255, 255, 255, 0.4)', pb: 0.5 }}
+                                sx={{
+                                    color: COLORS.white, fontWeight: 'bold', textAlign: 'center', pb: 0.5,
+                                    borderBottom: divider,
+                                    // Explicit on both sides — the labeled
+                                    // cell always gets its own dividers,
+                                    // regardless of whether its blank
+                                    // neighbor draws one (it doesn't). Left
+                                    // isn't covered by the shared theme's
+                                    // borderRight-only convention, and the
+                                    // theme's default right divider is too
+                                    // faint to read against this dark header.
+                                    borderLeft: divider,
+                                    borderRight: divider,
+                                }}
                             >
                                 {superHeader.label}
                             </TableCell>
@@ -29,7 +43,16 @@ const TableHeaderRow = ({ columns, superHeader }) => (
                     if (index > superHeader.startIndex && index < superHeader.startIndex + superHeader.span) {
                         return null;
                     }
-                    return <TableCell key={`super-blank-${index}`} sx={{ backgroundColor: COLORS.primary, borderBottom: '1px solid rgba(255, 255, 255, 0.4)' }} />;
+                    // No label lives above this column, so no vertical
+                    // column divider between it and its blank neighbor —
+                    // but the horizontal row divider underneath still runs
+                    // the full width, same as the labeled cell's.
+                    return (
+                        <TableCell
+                            key={`super-blank-${index}`}
+                            sx={{ backgroundColor: COLORS.primary, borderBottom: '1px solid rgba(255, 255, 255, 0.4)', borderRight: 'none' }}
+                        />
+                    );
                 })}
             </TableRow>
         )}

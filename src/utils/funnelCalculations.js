@@ -63,23 +63,18 @@ export const stage6SummaryLabel = (stage6) => {
 };
 
 /**
- * Formats Stage 6's Individual/Group breakdown for the Inputs Recap table's
- * extra informational row (added underneath the blended "Can afford" row).
- * Returns null when there isn't enough entered to describe, so the caller
- * can simply omit the row rather than showing a line of dashes.
+ * Footnote tying the Inputs Recap table's asterisked "Can afford" row back
+ * to the Individual/Group split entered above Table C. Returns null until
+ * the split itself has been entered, so the caller can omit the asterisk
+ * and footnote entirely rather than showing a dangling reference.
  */
-export const getStage6SplitSummary = (stage6) => {
-    const { individual, group, pctIndividual } = stage6 || {};
-    if (isBlank(pctIndividual) || isBlank(individual?.pct) || isBlank(group?.pct)) return null;
+export const getStage6SplitFootnote = (stage6) => {
+    const { pctIndividual } = stage6 || {};
+    if (isBlank(pctIndividual)) return null;
 
     const indivSplit = Number(pctIndividual);
     const groupSplit = 100 - indivSplit;
-    const rangeText = (row) => (formatRate(row?.low) !== null && formatRate(row?.high) !== null
-        ? ` (${formatRate(row.low)}–${formatRate(row.high)}%)`
-        : '');
-
-    return `${indivSplit}% individual @ Base Case ${formatRate(individual.pct)}%${rangeText(individual)} · `
-        + `${groupSplit}% group @ Base Case ${formatRate(group.pct)}%${rangeText(group)}`;
+    return `Based on ${indivSplit}% individual vs ${groupSplit}% group split you inputted above Table C.`;
 };
 
 /**
@@ -122,7 +117,7 @@ export const buildFunnelRows = (startN, percents) => {
         },
         {
             key: 'D',
-            stage: 'Aware',
+            stage: 'Awareness',
             type: 'independent',
             rate: percents.stage4,
             n: chain.D,
@@ -130,7 +125,7 @@ export const buildFunnelRows = (startN, percents) => {
         },
         {
             key: 'E',
-            stage: 'Interested',
+            stage: 'Interest',
             type: 'conditional',
             rate: percents.stage5,
             n: chain.E,
@@ -146,7 +141,7 @@ export const buildFunnelRows = (startN, percents) => {
         },
         {
             key: 'G',
-            stage: 'Sufficient Clinic Capacity',
+            stage: 'Geographic Accessibility',
             type: 'conditional',
             rate: percents.stage7,
             n: chain.G,
@@ -249,20 +244,33 @@ export const capacityExceeded = (finalFunnelN, capacityN) => {
 };
 
 /**
+ * Whether Stage 6 has everything it needs — the split, plus each row's own
+ * Base Case, except a row weighted at exactly 0% (the other row entered at
+ * 100%), which is greyed out and cleared in the UI, so its Base Case no
+ * longer feeds the blend and isn't required either. Single source of truth
+ * for both validateFunnelRequiredStages and buildPartialFunnelRows' preview
+ * cutoff, so the two can't silently drift apart on what "filled" means.
+ */
+const isStage6Filled = (stage6) => {
+    const splitPct = isBlank(stage6?.pctIndividual) ? null : Number(stage6.pctIndividual);
+    if (splitPct === null) return false;
+    const individualRequired = splitPct !== 0;
+    const groupRequired = splitPct !== 100;
+    return (!individualRequired || !isBlank(stage6?.individual?.pct))
+        && (!groupRequired || !isBlank(stage6?.group?.pct));
+};
+
+/**
  * Stages 4-7 are required for the funnel chain to mean anything; Stage 8
  * (capacity) is an independent, optional capacity check. Used to gate the
  * on-screen funnel display and to block saving/downloading an incomplete
  * model.
  */
 export const validateFunnelRequiredStages = (funnelState) => {
-    const stage6 = funnelState?.stage6;
-
     if (
         isBlank(funnelState?.stage4?.value)
         || isBlank(funnelState?.stage5?.value)
-        || isBlank(stage6?.individual?.pct)
-        || isBlank(stage6?.group?.pct)
-        || isBlank(stage6?.pctIndividual)
+        || !isStage6Filled(funnelState?.stage6)
         || isBlank(funnelState?.stage7?.value)
     ) {
         return { isValid: false, message: 'Please complete Awareness, Interest, Afford, and Geographic Accessibility before saving or downloading.' };
@@ -293,14 +301,8 @@ export const getStage6Value = (stage6) => {
 
 const FUNNEL_STAGE_ORDER = ['stage4', 'stage5', 'stage6', 'stage7'];
 
-// Stage 6 counts as "filled" only once all three of its own required pieces
-// (both rows' Base Case and the split) are entered — matches
-// validateFunnelRequiredStages, not just getStage6Value's lenient 0-default.
 const isStageFilled = (funnelState, key) => {
-    if (key === 'stage6') {
-        const stage6 = funnelState?.stage6 || {};
-        return !isBlank(stage6.individual?.pct) && !isBlank(stage6.group?.pct) && !isBlank(stage6.pctIndividual);
-    }
+    if (key === 'stage6') return isStage6Filled(funnelState?.stage6);
     return !isBlank(funnelState?.[key]?.value);
 };
 
@@ -401,20 +403,26 @@ export const getFunnelSimulationSeed = (funnelState) =>
  * bound should show as blank, not silently collapse to the point estimate.
  *
  * Stage 6's bound is the Individual/Group arms' own Low/High blended by the
- * % Individual/Group split — the same blend used for the tornado chart's
- * Can-afford bar — so the single "Can afford" row still shows one coherent
- * Lower/Upper Bound pair. A row with no explicit Low/High falls back to its
- * own Base Case % (degenerate bound), matching toRangeTriple's behavior.
+ * % Individual/Group split, so the single "Can afford" row still shows one
+ * coherent Lower/Upper Bound pair. A row with no explicit Low/High falls back to its
+ * own Base Case % (degenerate bound), matching toRangeTriple's behavior. A
+ * row weighted at 0% (greyed out, cleared) contributes nothing regardless of
+ * its own value, so it doesn't block the blend the way a genuinely-missing
+ * value on the weighted-in row still does — the other row's bound is used
+ * directly.
  */
 export const getStageInputBounds = (funnelState) => {
     const stage6 = funnelState?.stage6 || {};
     const boundOrNull = (v) => (isBlank(v) ? null : Number(v));
     const splitPct = isBlank(stage6.pctIndividual) ? null : Number(stage6.pctIndividual);
     const blendBound = (bound) => {
+        if (splitPct === null) return null;
+        const indivWeight = splitPct / 100;
+        const groupWeight = (100 - splitPct) / 100;
         const indivVal = stage6.individual?.[bound] ?? stage6.individual?.pct;
         const groupVal = stage6.group?.[bound] ?? stage6.group?.pct;
-        if (splitPct === null || isBlank(indivVal) || isBlank(groupVal)) return null;
-        return (splitPct / 100) * Number(indivVal) + ((100 - splitPct) / 100) * Number(groupVal);
+        if ((indivWeight > 0 && isBlank(indivVal)) || (groupWeight > 0 && isBlank(groupVal))) return null;
+        return indivWeight * (isBlank(indivVal) ? 0 : Number(indivVal)) + groupWeight * (isBlank(groupVal) ? 0 : Number(groupVal));
     };
     return {
         stage4: { low: boundOrNull(funnelState?.stage4?.low), high: boundOrNull(funnelState?.stage4?.high) },
@@ -422,85 +430,6 @@ export const getStageInputBounds = (funnelState) => {
         stage6: { low: blendBound('low'), high: blendBound('high') },
         stage7: { low: boundOrNull(funnelState?.stage7?.low), high: boundOrNull(funnelState?.stage7?.high) },
     };
-};
-
-// Pearson correlation coefficient between two equal-length numeric arrays.
-const correlation = (xs, ys) => {
-    const n = xs.length;
-    const mx = xs.reduce((s, x) => s + x, 0) / n;
-    const my = ys.reduce((s, y) => s + y, 0) / n;
-    let num = 0;
-    let dx2 = 0;
-    let dy2 = 0;
-    for (let i = 0; i < n; i++) {
-        const dx = xs[i] - mx;
-        const dy = ys[i] - my;
-        num += dx * dy;
-        dx2 += dx * dx;
-        dy2 += dy * dy;
-    }
-    const denom = Math.sqrt(dx2 * dy2);
-    return denom > 0 ? num / denom : 0;
-};
-
-const STAGE_ROW_KEYS = { stage4: 'D', stage5: 'E', stage6: 'F', stage7: 'G' };
-
-/**
- * Sensitivity ("tornado") analysis. Two things are computed differently and
- * combined:
- *  - low/high/swing bar widths: hold the other three stages at their point
- *    estimate and evaluate only the low/high endpoints of one stage's own
- *    range (8 buildFunnelRows calls total) — matches the methodology memo's
- *    own chart exactly (verified against its worked-example figures).
- *  - pctOfSwing ("share of uncertainty"): a simple swing-width ratio does
- *    NOT match the memo's reported percentages (verified: linear swing
- *    normalization gives ~60/16/14/10%, but the memo reports 83/7/6/4% for
- *    the same ranges). Their figure is a variance decomposition over the
- *    full simulation — the squared Pearson correlation (R²) between each
- *    stage's actually-sampled rate and the run's effectiveDemand across all
- *    `simulationRuns`, normalized so the four shares sum to 100%. Verified
- *    against the memo's own numbers: this reproduces 82/8/7/3% vs their
- *    83/7/6/4% — matching within simulation noise.
- *
- * Stage 6's `ranges.stage6` is compound (Individual + Group arms, see
- * getFunnelSimulationRanges) rather than a flat {low,mode,high} like the
- * other three — collapsed here to one equivalent triple by blending each
- * arm's own low/mode/high with the same split weight used everywhere else,
- * so Can afford still reads as a single bar (matching the Scenario Explorer
- * and Funnel Plot, which also only ever show it as one line item).
- */
-export const computeTornadoSensitivity = (startN, ranges, simulationRuns) => {
-    const stageMeta = [
-        { key: 'stage4', label: 'Aware' },
-        { key: 'stage5', label: 'Interested' },
-        { key: 'stage6', label: 'Can afford' },
-        { key: 'stage7', label: 'Sufficient Clinic Capacity' },
-    ];
-    const stage6Blend = (field) => ranges.stage6.splitWeight * ranges.stage6.individual[field]
-        + (1 - ranges.stage6.splitWeight) * ranges.stage6.group[field];
-    const effectiveRanges = {
-        ...ranges,
-        stage6: { low: stage6Blend('low'), mode: stage6Blend('mode'), high: stage6Blend('high') },
-    };
-
-    const basePercents = Object.fromEntries(stageMeta.map(({ key }) => [key, effectiveRanges[key].mode]));
-    const outcomes = simulationRuns.map((r) => r.effectiveDemand);
-
-    const results = stageMeta.map(({ key, label }) => {
-        const lowN = buildFunnelRows(startN, { ...basePercents, [key]: effectiveRanges[key].low }).effectiveDemand;
-        const highN = buildFunnelRows(startN, { ...basePercents, [key]: effectiveRanges[key].high }).effectiveDemand;
-
-        const rowKey = STAGE_ROW_KEYS[key];
-        const sampledRates = simulationRuns.map((r) => r.rows.find((row) => row.key === rowKey).rate);
-        const rSquared = correlation(sampledRates, outcomes) ** 2;
-
-        return { key, label, low: Math.min(lowN, highN), high: Math.max(lowN, highN), swing: Math.abs(highN - lowN), rSquared };
-    });
-
-    const totalRSquared = results.reduce((s, r) => s + r.rSquared, 0) || 1;
-    return results
-        .map((r) => ({ ...r, pctOfSwing: Math.round((r.rSquared / totalRSquared) * 10000) / 100 }))
-        .sort((a, b) => b.pctOfSwing - a.pctOfSwing);
 };
 
 /**
@@ -590,10 +519,10 @@ export const deriveFunnelCore = (funnelState, cellValues) => {
 
 /**
  * The expensive half: the Monte Carlo Scenario Explorer (100,000-iteration
- * simulation + tornado sensitivity). Depends only on funnelInputN and
- * Stages 4-7 / the scenario overrides — never on Stage 8 — so callers that
- * re-render on every keystroke (FunnelSection) can memoize this separately
- * and skip it entirely when, say, a Stage 8 capacity field changes.
+ * simulation). Depends only on funnelInputN and Stages 4-7 / the scenario
+ * overrides — never on Stage 8 — so callers that re-render on every
+ * keystroke (FunnelSection) can memoize this separately and skip it
+ * entirely when, say, a Stage 8 capacity field changes.
  */
 export const buildFunnelScenario = (funnelInputN, funnelState) => {
     const moderatePercents = getModeratePercents(funnelState);
@@ -609,7 +538,6 @@ export const buildFunnelScenario = (funnelInputN, funnelState) => {
     const simulationRanges = getFunnelSimulationRanges(funnelState, moderatePercents);
     const simulationSeed = getFunnelSimulationSeed(funnelState);
     const simulation = runFunnelSimulation(funnelInputN, simulationRanges, simulationSeed, 100000, buildFunnelRows);
-    const tornado = computeTornadoSensitivity(funnelInputN, simulationRanges, simulation.sorted);
     // stage6 is compound (Individual + Group arms), not a flat {low,high}
     // like the other three — check both arms for variance.
     const hasSimulationVariance = ['stage4', 'stage5', 'stage7']
@@ -622,7 +550,6 @@ export const buildFunnelScenario = (funnelInputN, funnelState) => {
         moderate,
         optimistic: simulation.optimistic,
         simulationRuns: simulation.sorted,
-        tornado,
         hasSimulationVariance,
     };
 };

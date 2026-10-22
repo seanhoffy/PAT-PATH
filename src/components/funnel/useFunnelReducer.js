@@ -93,6 +93,21 @@ export const funnelReducer = (state, action) => {
         case 'SET_STAGE6_SPLIT':
             return { ...state, stage6: { ...state.stage6, pctIndividual: action.value } };
 
+        // Fired when a row's own split weight hits 0% (the other row is at
+        // 100%) — its Price/Base Case/Range/Comment no longer mean anything
+        // until the split changes back, so they're wiped rather than left
+        // behind as stale, inactive values.
+        case 'CLEAR_STAGE6_ROW': {
+            const { row } = action; // row: 'individual' | 'group'
+            return {
+                ...state,
+                stage6: {
+                    ...state.stage6,
+                    [row]: { price: '', low: '', high: '', pct: '', comment: '' },
+                },
+            };
+        }
+
         case 'SET_STAGE8_FIELD':
             return { ...state, stage8: { ...state.stage8, [action.field]: action.value } };
 

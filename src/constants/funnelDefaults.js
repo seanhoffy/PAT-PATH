@@ -370,7 +370,7 @@ export const STAGE8_SOURCES = [
 // ---------------------------------------------------------------------------
 export const STAGE9_RECAP_HELPER_TEXT = 'To change a value, return to the corresponding stage above.';
 
-export const STAGE9_MONTE_CARLO_EXPLAINER = "Conservative and Optimistic are not simply the lowest and highest number typed into each stage above, multiplied together. That approach would assume Awareness, Interest, Affordability, and Geographic Access are all simultaneously at their worst (or best) case — a combination that is plausible for any single stage on its own, but unlikely to occur across all four at once. Instead, the model runs a Monte Carlo simulation: 100,000 hypothetical versions of the funnel, each drawing an independently plausible value for every stage from its Low–High range and carrying that combination through the same funnel math used elsewhere in this tool. Conservative and Optimistic are the 10th and 90th percentile of the resulting 100,000 outcomes — in other words, there is an estimated 80% chance the true figure falls between them. The same simulation is run every time and reproduces identically on reload, so results are stable and repeatable, not randomly different each visit.";
+export const STAGE9_MONTE_CARLO_EXPLAINER = "A Monte Carlo simulation repeatedly draws random values from specified distributions of the inputs and calculates many thousands of results. These results are shown in the distribution below. This is the best approach to illustrate the combined effect in the uncertainty of the model inputs.";
 
 // Worked Example A — hypothetical 500,000-adult urban/suburban population.
 // Reference layout for Table 1 (Inputs Recap); reuse labels and Type tags verbatim.

@@ -1,5 +1,5 @@
 import { Page, Text, View, Document, StyleSheet } from '@react-pdf/renderer';
-import { deriveFunnelDisplay, cellValuesFromResults, getStage6Value, stage6SummaryLabel, getStage6SplitSummary, formatRate, getStageInputBounds } from '../../utils/funnelCalculations';
+import { deriveFunnelDisplay, cellValuesFromResults, getStage6Value, stage6SummaryLabel, getStage6SplitFootnote, formatRate, getStageInputBounds } from '../../utils/funnelCalculations';
 import {
     AWARENESS_INTEREST_CONTEXTS,
     GEOGRAPHIC_ACCESS_CONTEXTS,
@@ -163,56 +163,80 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         paddingHorizontal: 2,
     },
-    funnelBarRow: {
-        marginBottom: 6,
-    },
-    funnelBarLabelRow: {
+    funnelTableSuperHeaderRow: {
         flexDirection: 'row',
-        justifyContent: 'space-between',
-        marginBottom: 2,
+        paddingTop: 2,
+    },
+    funnelTableSuperHeaderCell: {
+        flex: 1,
+        fontSize: 8,
+        fontWeight: 'bold',
+        textAlign: 'center',
+        paddingHorizontal: 2,
+    },
+    funnelTableFootnote: {
+        fontSize: 8,
+        color: '#666',
+        textAlign: 'left',
+        marginTop: 2,
+    },
+    funnelBarRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginBottom: 8,
     },
     funnelBarLabel: {
         fontSize: 9,
+        width: 120,
     },
     funnelBarValue: {
         fontSize: 9,
         fontWeight: 'bold',
+        marginLeft: 8,
+        width: 130,
+        flexShrink: 0,
     },
     funnelBarTrack: {
-        height: 10,
+        height: 20,
         backgroundColor: '#eef1f5',
-        borderRadius: 2,
+        borderRadius: 3,
         flexDirection: 'row',
         justifyContent: 'center',
+        flexGrow: 0,
+        flexShrink: 1,
+        flexBasis: '72%',
     },
     funnelBarFill: {
-        height: 10,
+        height: 20,
         backgroundColor: '#c2410c',
-        borderRadius: 2,
+        borderRadius: 3,
     },
 });
 
 // Native react-pdf reconstruction of the funnel plot (a chart of
 // proportionally-decreasing horizontal bars), since @react-pdf/renderer
-// cannot render a live Recharts/SVG/canvas element. Bar widths are
-// proportional to each row's N relative to the first row's N, and centered
-// in their track (via funnelBarTrack's justifyContent) so the taper reads
-// as an actual funnel shape rather than a left-aligned staircase.
+// cannot render a live Recharts/SVG/canvas element. Label and value sit
+// beside the track rather than stacked above it, so the track itself only
+// needs to be ~72% as wide. funnelBarValue has a fixed width (not just
+// flexShrink) — the base row has no "(X% of prior)" suffix, so without a
+// fixed width its shorter text would leave flexShrink extra room to hand to
+// that row's track alone, making it wider than every row below it. Bar
+// widths are proportional to each row's N relative to the first row's N,
+// and centered in their track (via funnelBarTrack's justifyContent) so the
+// taper reads as an actual funnel shape rather than a left-aligned staircase.
 const FunnelBarChart = ({ rows }) => {
     const maxN = Number(rows?.[0]?.n) || 1;
     return (
         <View>
             {rows.map((row) => (
                 <View key={row.key} style={styles.funnelBarRow} wrap={false}>
-                    <View style={styles.funnelBarLabelRow}>
-                        <Text style={styles.funnelBarLabel}>{row.stage}</Text>
-                        <Text style={styles.funnelBarValue}>
-                            {Number(row.n).toLocaleString()}{row.pctOfPrior !== null ? ` (${row.pctOfPrior}% of prior)` : ''}
-                        </Text>
-                    </View>
+                    <Text style={styles.funnelBarLabel}>{row.stage}</Text>
                     <View style={styles.funnelBarTrack}>
                         <View style={[styles.funnelBarFill, { width: `${Math.min(100, (Number(row.n) / maxN) * 100)}%` }]} />
                     </View>
+                    <Text style={styles.funnelBarValue}>
+                        {Number(row.n).toLocaleString()}{row.pctOfPrior !== null ? ` (${row.pctOfPrior}% of prior)` : ''}
+                    </Text>
                 </View>
             ))}
         </View>
@@ -221,7 +245,7 @@ const FunnelBarChart = ({ rows }) => {
 
 const RECAP_ROW_KEY_TO_STAGE = { D: 'stage4', E: 'stage5', F: 'stage6', G: 'stage7' };
 
-const FunnelRecapTable = ({ rows, bounds, stage6SplitSummary }) => {
+const FunnelRecapTable = ({ rows, bounds, stage6SplitFootnote }) => {
     const boundCell = (rowKey, bound) => {
         const stageKey = RECAP_ROW_KEY_TO_STAGE[rowKey];
         const raw = stageKey ? bounds?.[stageKey]?.[bound] : null;
@@ -231,79 +255,53 @@ const FunnelRecapTable = ({ rows, bounds, stage6SplitSummary }) => {
 
     return (
         <View style={styles.funnelTable}>
+            <View style={styles.funnelTableSuperHeaderRow} wrap={false}>
+                <View style={{ flex: 1 }} />
+                <Text style={[styles.funnelTableSuperHeaderCell, { flex: 3 }]}>Input Values you Provided</Text>
+                <View style={{ flex: 1 }} />
+            </View>
             <View style={styles.funnelTableHeaderRow} wrap={false}>
                 <Text style={styles.funnelTableHeaderCell}>Stage</Text>
-                <Text style={styles.funnelTableHeaderCell}>Type</Text>
                 <Text style={styles.funnelTableHeaderCell}>Lower Bound</Text>
                 <Text style={styles.funnelTableHeaderCell}>Base Case</Text>
                 <Text style={styles.funnelTableHeaderCell}>Upper Bound</Text>
-                <Text style={styles.funnelTableHeaderCell}>Retained</Text>
+                <Text style={styles.funnelTableHeaderCell}>People with MDD Retained (Calculated)</Text>
             </View>
             {rows.map((row) => (
-                <View key={row.key}>
-                    <View style={styles.funnelTableRow} wrap={false}>
-                        <Text style={styles.funnelTableCell}>{row.stage}</Text>
-                        <Text style={styles.funnelTableCell}>{row.type === 'base' ? '—' : row.type}</Text>
-                        <Text style={styles.funnelTableCell}>{boundCell(row.key, 'low')}</Text>
-                        <Text style={styles.funnelTableCell}>{formatRate(row.rate) !== null ? `${formatRate(row.rate)}%` : '—'}</Text>
-                        <Text style={styles.funnelTableCell}>{boundCell(row.key, 'high')}</Text>
-                        <Text style={styles.funnelTableCell}>{Number(row.n).toLocaleString()}</Text>
-                    </View>
-                    {row.key === 'F' && stage6SplitSummary && (
-                        <View style={styles.funnelTableRow} wrap={false}>
-                            <Text style={[styles.funnelTableCell, { fontStyle: 'italic' }]}>↳ Individual / Group split</Text>
-                            <Text style={[styles.funnelTableCell, { flex: 5, fontStyle: 'italic' }]}>{stage6SplitSummary}</Text>
-                        </View>
-                    )}
+                <View key={row.key} style={styles.funnelTableRow} wrap={false}>
+                    <Text style={styles.funnelTableCell}>{row.stage}{row.key === 'F' && stage6SplitFootnote ? '*' : ''}</Text>
+                    <Text style={styles.funnelTableCell}>{boundCell(row.key, 'low')}</Text>
+                    <Text style={styles.funnelTableCell}>{formatRate(row.rate) !== null ? `${formatRate(row.rate)}%` : '—'}</Text>
+                    <Text style={styles.funnelTableCell}>{boundCell(row.key, 'high')}</Text>
+                    <Text style={styles.funnelTableCell}>{Number(row.n).toLocaleString()}</Text>
                 </View>
             ))}
+            {stage6SplitFootnote && (
+                <Text style={styles.funnelTableFootnote}>*{stage6SplitFootnote}</Text>
+            )}
         </View>
     );
 };
 
-const ScenarioExplorerPdfTable = ({ startN, scenario }) => {
-    const stageRows = [
-        { label: 'Aware', rowKey: 'D' },
-        { label: 'Interested', rowKey: 'E' },
-        { label: 'Can afford', rowKey: 'F' },
-        { label: 'Sufficient Clinic Capacity', rowKey: 'G' },
-    ];
-    const findRow = (column, rowKey) => scenario[column].rows.find((r) => r.key === rowKey);
-
-    return (
-        <View style={styles.funnelTable}>
-            <View style={styles.funnelTableHeaderRow} wrap={false}>
-                <Text style={styles.funnelTableHeaderCell}>Stage</Text>
-                <Text style={styles.funnelTableHeaderCell}>Conservative</Text>
-                <Text style={styles.funnelTableHeaderCell}>Moderate</Text>
-                <Text style={styles.funnelTableHeaderCell}>Optimistic</Text>
-            </View>
-            <View style={styles.funnelTableRow} wrap={false}>
-                <Text style={styles.funnelTableCell}>Population with MDD</Text>
-                <Text style={styles.funnelTableCell}>{Number(startN).toLocaleString()}</Text>
-                <Text style={styles.funnelTableCell}>{Number(startN).toLocaleString()}</Text>
-                <Text style={styles.funnelTableCell}>{Number(startN).toLocaleString()}</Text>
-            </View>
-            {stageRows.map(({ label, rowKey }) => (
-                <View key={rowKey} style={styles.funnelTableRow} wrap={false}>
-                    <Text style={styles.funnelTableCell}>{label}</Text>
-                    <Text style={styles.funnelTableCell}>{formatRate(findRow('conservative', rowKey)?.rate) ?? '—'}%</Text>
-                    <Text style={styles.funnelTableCell}>{formatRate(findRow('moderate', rowKey)?.rate) ?? '—'}%</Text>
-                    <Text style={styles.funnelTableCell}>{formatRate(findRow('optimistic', rowKey)?.rate) ?? '—'}%</Text>
-                </View>
-            ))}
-            <View style={styles.funnelTableRow} wrap={false}>
-                <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>= Effective demand (funnel)</Text>
-                <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.conservative.effectiveDemand).toLocaleString()}</Text>
-                <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.moderate.effectiveDemand).toLocaleString()}</Text>
-                <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.optimistic.effectiveDemand).toLocaleString()}</Text>
-            </View>
-            <Text style={[styles.label, { marginTop: 4 }]}>
-                80% confidence interval: {Number(scenario.conservative.effectiveDemand).toLocaleString()}–{Number(scenario.optimistic.effectiveDemand).toLocaleString()} clients/yr, from a 100,000-run simulation over each stage's Low-High range.
-            </Text>
+const ScenarioExplorerPdfTable = ({ scenario }) => (
+    <View style={styles.funnelTable}>
+        <View style={styles.funnelTableHeaderRow} wrap={false}>
+            <Text style={styles.funnelTableHeaderCell}>Stage</Text>
+            <Text style={styles.funnelTableHeaderCell}>Lower Bound</Text>
+            <Text style={styles.funnelTableHeaderCell}>Base Case</Text>
+            <Text style={styles.funnelTableHeaderCell}>Upper Bound</Text>
         </View>
-    );
-};
+        <View style={styles.funnelTableRow} wrap={false}>
+            <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>Effective Demand (funnel)</Text>
+            <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.conservative.effectiveDemand).toLocaleString()}</Text>
+            <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.moderate.effectiveDemand).toLocaleString()}</Text>
+            <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.optimistic.effectiveDemand).toLocaleString()}</Text>
+        </View>
+        <Text style={[styles.label, { marginTop: 4 }]}>
+            Lower Bound and Upper Bound reflect the 10th percentile and 90th percentile outcomes of a 100,000-run Monte Carlo simulation over each stage's range entered above; Base Case reflects your point estimate carried through the same funnel math.
+        </Text>
+    </View>
+);
 
 // PDF Document Component
 const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelState }) => {
@@ -558,7 +556,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
 
                         <View style={styles.section} wrap={false}>
                             <Text style={styles.sectionTitle}>Inputs Recap</Text>
-                            <FunnelRecapTable rows={funnelDisplay.funnelRows} bounds={stageInputBounds} stage6SplitSummary={getStage6SplitSummary(funnelState.stage6)} />
+                            <FunnelRecapTable rows={funnelDisplay.funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(funnelState.stage6)} />
                             <Text style={[styles.value, { fontWeight: 'bold' }]}>
                                 Effective demand: {Number(funnelDisplay.displayedEffectiveDemand).toLocaleString()}/yr
                                 {funnelState.stage8.capacityCapApplied ? ' (capacity cap applied)' : ''}
@@ -566,12 +564,12 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                         </View>
 
                         <View style={styles.section} wrap={false}>
-                            <Text style={styles.sectionTitle}>Monte Carlo Simulation Results (Conservative / Moderate / Optimistic)</Text>
-                            <ScenarioExplorerPdfTable startN={funnelDisplay.funnelInputN} scenario={funnelDisplay.scenario} />
+                            <Text style={styles.sectionTitle}>Monte Carlo Simulation Results (Lower Bound / Base Case / Upper Bound)</Text>
+                            <ScenarioExplorerPdfTable scenario={funnelDisplay.scenario} />
                         </View>
 
                         <View style={styles.section} wrap={false}>
-                            <Text style={styles.sectionTitle}>Funnel Plot (Moderate column)</Text>
+                            <Text style={styles.sectionTitle}>Funnel Plot (Base Case column)</Text>
                             <FunnelBarChart rows={funnelDisplay.scenario.moderate.rows} />
                         </View>
 

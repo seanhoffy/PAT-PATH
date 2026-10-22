@@ -1,4 +1,4 @@
-import { Fragment } from 'react';
+import { Fragment, useEffect } from 'react';
 import {
     Paper, Box, Typography, Table, TableBody, TableRow, TableCell, TextField, Alert, InputAdornment,
 } from '@mui/material';
@@ -46,7 +46,9 @@ const PERCENT_ADORNMENT = { endAdornment: <InputAdornment position="end">%</Inpu
 // Stage 8's hours-per-client mix, so it's only entered here).
 const BLANK_ROW = { price: '', low: '', high: '', pct: '', comment: '' };
 
-const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) => {
+const isRowBlank = (row) => isBlank(row.price) && isBlank(row.low) && isBlank(row.high) && isBlank(row.pct) && row.comment === '';
+
+const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, onClearRow, previewRows }) => {
     // Defensive fallback for a never-migrated legacy stage6 shape (pre-refactor
     // saved models) — useFunnelReducer already merges these in on restore, but
     // this keeps the component itself from crashing if that merge is ever
@@ -58,6 +60,17 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
     const splitEntered = !isBlank(pctIndividual);
     const groupSplit = splitEntered ? 100 - Number(pctIndividual) : null;
     const rowFor = (key) => (key === 'individual' ? individual : group);
+    const individualZeroWeighted = splitEntered && Number(pctIndividual) === 0;
+    const groupZeroWeighted = splitEntered && Number(groupSplit) === 0;
+
+    // A row weighted at 0% is greyed out and locked — wipe anything already
+    // typed into it so it doesn't linger as stale, inactive data (and so it
+    // comes back blank if the split changes away from 0/100 later).
+    useEffect(() => {
+        if (individualZeroWeighted && !isRowBlank(individual)) onClearRow('individual');
+        if (groupZeroWeighted && !isRowBlank(group)) onClearRow('group');
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [individualZeroWeighted, groupZeroWeighted]);
 
     const affordabilityBackwards = !isBlank(individual.pct) && !isBlank(group.pct)
         && Number(individual.pct) > Number(group.pct);
@@ -141,10 +154,9 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
                         // A row's own split % is 0 whenever the *other* row is
                         // entered at 100% — either way, this row currently
                         // contributes nothing to the blended Can-Afford%, so
-                        // its Price/Base Case/Range inputs are moot until the
-                        // split above changes.
-                        const rowSplit = key === 'individual' ? pctIndividual : groupSplit;
-                        const zeroWeighted = splitEntered && Number(rowSplit) === 0;
+                        // it's locked (and cleared, via the effect above)
+                        // until the split changes.
+                        const zeroWeighted = key === 'individual' ? individualZeroWeighted : groupZeroWeighted;
                         return (
                             <Fragment key={key}>
                                 <TableRow sx={zeroWeighted ? { opacity: 0.45 } : undefined}>
@@ -154,6 +166,7 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
                                             customInput={TextField}
                                             size="small"
                                             thousandSeparator
+                                            disabled={zeroWeighted}
                                             InputProps={DOLLAR_ADORNMENT}
                                             value={row.price}
                                             onValueChange={(values) => onRowFieldChange(key, 'price', values.value === '' ? '' : values.floatValue)}
@@ -166,11 +179,12 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
                                             customInput={TextField}
                                             size="small"
                                             decimalScale={2}
+                                            disabled={zeroWeighted}
                                             InputProps={PERCENT_ADORNMENT}
                                             value={row.pct}
                                             onValueChange={(values) => onRowFieldChange(key, 'pct', values.value === '' ? '' : values.floatValue)}
                                             inputProps={{ style: { textAlign: 'center' } }}
-                                            sx={{ width: 100, ...requiredFieldSx(isBlank(row.pct)) }}
+                                            sx={{ width: 100, ...requiredFieldSx(!zeroWeighted && isBlank(row.pct)) }}
                                         />
                                     </TableCell>
                                     <TableCell>
@@ -180,6 +194,7 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
                                                 size="small"
                                                 decimalScale={2}
                                                 label="Low"
+                                                disabled={zeroWeighted}
                                                 InputProps={PERCENT_ADORNMENT}
                                                 value={row.low}
                                                 onValueChange={(values) => onRowFieldChange(key, 'low', values.value === '' ? '' : values.floatValue)}
@@ -191,6 +206,7 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
                                                 size="small"
                                                 decimalScale={2}
                                                 label="High"
+                                                disabled={zeroWeighted}
                                                 InputProps={PERCENT_ADORNMENT}
                                                 value={row.high}
                                                 onValueChange={(values) => onRowFieldChange(key, 'high', values.value === '' ? '' : values.floatValue)}
@@ -203,6 +219,7 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, previewRows }) =
                                         <TextField
                                             size="small"
                                             fullWidth
+                                            disabled={zeroWeighted}
                                             value={row.comment}
                                             onChange={(e) => onRowFieldChange(key, 'comment', e.target.value)}
                                         />
