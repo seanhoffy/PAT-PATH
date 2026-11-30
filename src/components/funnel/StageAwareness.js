@@ -12,15 +12,15 @@ import {
     STAGE4_CONTEXT_DEFAULTS,
     STAGE4_REFERENCE_ROW,
     STAGE4_HELPER_TEXT,
-    STAGE4_ADJUSTMENT_CAPTION,
     STAGE4_SOURCES,
-    DEFAULT_AWARENESS_INTEREST_CONTEXT,
     AWARENESS_INTEREST_CONTEXTS,
     AWARENESS_INTEREST_CONTEXT_HELPER_TEXT,
     PROBABILITY_TYPES,
     PERCENT_OVER_100_ERROR,
     BOUNDS_ORDER_ERROR,
+    BOUNDS_EXPLAINER,
 } from '../../constants/funnelDefaults';
+import { withTerms } from '../common/Terms';
 
 const CONTEXT_ROW_LABELS = {
     progressiveUrban: 'Progressive / Urban',
@@ -29,8 +29,7 @@ const CONTEXT_ROW_LABELS = {
 };
 
 // Stage 4 — Awareness ("Who knows this therapy exists?"). Independent.
-const StageAwareness = ({ value, low, high, awarenessInterestContext, onContextChange, onChange, onRangeChange, previewRows }) => {
-    const showAdjustmentCaption = awarenessInterestContext !== DEFAULT_AWARENESS_INTEREST_CONTEXT;
+const StageAwareness = ({ value, low, high, awarenessInterestContext, filledFromLabel, onContextChange, onChange, onRangeChange, previewRows }) => {
     const hasPercentOver100 = [value, low, high].some(isOverHundred);
     const baseOutOfBounds = isOutOfBounds(low, value, high);
 
@@ -69,26 +68,28 @@ const StageAwareness = ({ value, low, high, awarenessInterestContext, onContextC
                 <TableBody>
                     {Object.entries(STAGE4_CONTEXT_DEFAULTS).map(([key, row]) => (
                         <TableRow key={key} selected={key === awarenessInterestContext}>
-                            <TableCell>{CONTEXT_ROW_LABELS[key]}{key === DEFAULT_AWARENESS_INTEREST_CONTEXT ? ' (default)' : ''}</TableCell>
+                            <TableCell>{CONTEXT_ROW_LABELS[key]}</TableCell>
                             <TableCell>{row.range}</TableCell>
-                            <TableCell>{row.rationale}</TableCell>
+                            <TableCell>{withTerms(row.rationale)}</TableCell>
                             <TableCell>{row.source || '—'}</TableCell>
                         </TableRow>
                     ))}
                     <TableRow>
                         <TableCell>{STAGE4_REFERENCE_ROW.label}</TableCell>
                         <TableCell>{STAGE4_REFERENCE_ROW.range}</TableCell>
-                        <TableCell>{STAGE4_REFERENCE_ROW.rationale}</TableCell>
+                        <TableCell>{withTerms(STAGE4_REFERENCE_ROW.rationale)}</TableCell>
                         <TableCell>{STAGE4_REFERENCE_ROW.source || '—'}</TableCell>
                     </TableRow>
                 </TableBody>
             </Table>
 
             <Callout>{STAGE4_HELPER_TEXT}</Callout>
-            {showAdjustmentCaption && <Callout>{STAGE4_ADJUSTMENT_CAPTION}</Callout>}
 
             <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
                 {STAGE4_LABEL}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                {BOUNDS_EXPLAINER}
             </Typography>
             <Box display="flex" justifyContent="center" gap={2} sx={{ mb: 0.5 }}>
                 <Box>
@@ -128,6 +129,11 @@ const StageAwareness = ({ value, low, high, awarenessInterestContext, onContextC
                     />
                 </Box>
             </Box>
+            {filledFromLabel && (
+                <Typography variant="caption" color="text.secondary" display="block" textAlign="center" sx={{ mb: 1 }}>
+                    Filled from {filledFromLabel}. Edit as needed.
+                </Typography>
+            )}
             {hasPercentOver100 && (
                 <Alert severity="error" sx={{ mb: 2 }}>{PERCENT_OVER_100_ERROR}</Alert>
             )}

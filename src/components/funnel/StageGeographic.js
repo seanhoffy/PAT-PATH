@@ -13,13 +13,13 @@ import {
     STAGE7_MEDICAL_TOURISM_FOOTNOTE,
     STAGE7_VETERANS_NOTE,
     STAGE7_SOURCES,
-    DEFAULT_GEOGRAPHIC_ACCESS_CONTEXT,
     GEOGRAPHIC_ACCESS_CONTEXTS,
     GEOGRAPHIC_ACCESS_CONTEXT_HELPER_TEXT,
     PROBABILITY_TYPES,
     PERCENT_OVER_100_ERROR,
     BOUNDS_ORDER_ERROR,
 } from '../../constants/funnelDefaults';
+import { withTerms } from '../common/Terms';
 
 const CONTEXT_ROW_LABELS = {
     progressiveUrban: 'Progressive / Urban',
@@ -31,7 +31,7 @@ const CONTEXT_ROW_LABELS = {
 
 // Stage 7 — Geographic Accessibility, Conditional on Stages 4-6 ("Who can
 // physically reach a provider?").
-const StageGeographic = ({ value, low, high, geographicAccessContext, onContextChange, onChange, onRangeChange, previewRows }) => {
+const StageGeographic = ({ value, low, high, geographicAccessContext, filledFromLabel, onContextChange, onChange, onRangeChange, previewRows }) => {
     const hasPercentOver100 = [value, low, high].some(isOverHundred);
     const baseOutOfBounds = isOutOfBounds(low, value, high);
     return (
@@ -71,9 +71,9 @@ const StageGeographic = ({ value, low, high, geographicAccessContext, onContextC
             <TableBody>
                 {Object.entries(STAGE7_CONTEXT_DEFAULTS).map(([key, row]) => (
                     <TableRow key={key} selected={key === geographicAccessContext}>
-                        <TableCell>{CONTEXT_ROW_LABELS[key]}{key === DEFAULT_GEOGRAPHIC_ACCESS_CONTEXT ? ' (default)' : ''}</TableCell>
+                        <TableCell>{CONTEXT_ROW_LABELS[key]}</TableCell>
                         <TableCell>{row.range}</TableCell>
-                        <TableCell>{row.basis}</TableCell>
+                        <TableCell>{withTerms(row.basis)}</TableCell>
                         <TableCell>{row.source || '—'}</TableCell>
                     </TableRow>
                 ))}
@@ -123,6 +123,11 @@ const StageGeographic = ({ value, low, high, geographicAccessContext, onContextC
                 />
             </Box>
         </Box>
+        {filledFromLabel && (
+            <Typography variant="caption" color="text.secondary" display="block" textAlign="center" sx={{ mb: 1 }}>
+                Filled from {filledFromLabel}. Edit as needed.
+            </Typography>
+        )}
         {hasPercentOver100 && (
             <Alert severity="error" sx={{ mb: 2 }}>{PERCENT_OVER_100_ERROR}</Alert>
         )}

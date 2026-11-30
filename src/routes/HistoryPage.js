@@ -27,7 +27,7 @@ import {
     FUNNEL_INPUT_CELLS,
 } from '../constants/funnelDefaults';
 
-const labelFromList = (list, key) => list.find((item) => item.key === key)?.label || key;
+const labelFromList = (list, key) => list.find((item) => item.key === key)?.label || key || '—';
 
 const HistoryPage = () => {
     const [user, loading] = useAuthState(auth);
@@ -117,6 +117,8 @@ const HistoryPage = () => {
         const labelMap = {
             modelTitle: 'Organization',
             geographicArea: 'Geographic Area',
+            adultPopulation: 'Adult population (18+)',
+            MDD_P: 'MDD prevalence',
             MDD: 'Adults with MDD',
             TRD_P: 'Percentage With TRD',
             TRD: 'Patients with TRD',
@@ -154,7 +156,7 @@ const HistoryPage = () => {
                         )}
                         {model.motivation && (
                             <Typography variant="body2" color="text.secondary">
-                                Scenario: {model.motivation}
+                                Name for this run: {model.motivation}
                             </Typography>
                         )}
                         {model.funnel && (
@@ -210,6 +212,12 @@ const HistoryPage = () => {
                                 <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>Population Information</Typography>
                                 <Typography variant="body2" color="text.secondary">{getFieldLabel('modelTitle')}: {model.inputs?.modelTitle || '—'}</Typography>
                                 <Typography variant="body2" color="text.secondary">{getFieldLabel('geographicArea')}: {model.inputs?.geographicArea || '—'}</Typography>
+                                {model.inputs?.adultPopulation != null && (
+                                    <Typography variant="body2" color="text.secondary">{getFieldLabel('adultPopulation')}: {parseInt(model.inputs.adultPopulation).toLocaleString()}</Typography>
+                                )}
+                                {model.inputs?.MDD_P != null && (
+                                    <Typography variant="body2" color="text.secondary">{getFieldLabel('MDD_P')}: {model.inputs.MDD_P}%</Typography>
+                                )}
                                 <Typography variant="body2" color="text.secondary">{getFieldLabel('MDD')}: {model.inputs?.MDD ? parseInt(model.inputs.MDD).toLocaleString() : '—'}</Typography>
                                 <Typography variant="body2" color="text.secondary">{getFieldLabel('TRD_P')}: {model.inputs?.TRD_P ?? '—'}%</Typography>
                                 <Typography variant="body2" color="text.secondary">{getFieldLabel('TRD')}: {model.inputs?.TRD ? parseInt(model.inputs.TRD).toLocaleString() : '—'}</Typography>

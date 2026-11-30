@@ -24,6 +24,7 @@ import {
     PERCENT_OVER_100_ERROR,
     BOUNDS_ORDER_ERROR,
 } from '../../constants/funnelDefaults';
+import { withTerms } from '../common/Terms';
 
 const isBlank = (v) => v === '' || v === null || v === undefined || Number.isNaN(Number(v));
 
@@ -48,7 +49,7 @@ const BLANK_ROW = { price: '', low: '', high: '', pct: '', comment: '' };
 
 const isRowBlank = (row) => isBlank(row.price) && isBlank(row.low) && isBlank(row.high) && isBlank(row.pct) && row.comment === '';
 
-const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, onClearRow, previewRows }) => {
+const StageAfford = ({ stage6, hoursIndividual, hoursGroup, onRowFieldChange, onSplitChange, onClearRow, previewRows }) => {
     // Defensive fallback for a never-migrated legacy stage6 shape (pre-refactor
     // saved models) — useFunnelReducer already merges these in on restore, but
     // this keeps the component itself from crashing if that merge is ever
@@ -110,6 +111,18 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, onClearRow, prev
                     {splitEntered ? `${Number(pctIndividual)}% individual · ${groupSplit}% group` : '— % individual · remainder % group'}
                 </Typography>
             </Box>
+            {/* Live readout so the split's effect on Provider Capacity is visible where it's entered. */}
+            <Box sx={{ backgroundColor: 'grey.100', borderRadius: 1, p: 1.5, mb: 1.5 }}>
+                <Typography variant="body2">
+                    {(() => {
+                        if (!splitEntered) return 'Used in Provider Capacity: — facilitator-hours per client (enter the split above)';
+                        const indiv = Number(hoursIndividual) || 0;
+                        const grp = Number(hoursGroup) || 0;
+                        const blended = (Number(pctIndividual) / 100) * indiv + (groupSplit / 100) * grp;
+                        return `Used in Provider Capacity: ${Number(pctIndividual)}% individual × ${indiv} h + ${groupSplit}% group × ${grp} h = ${blended.toFixed(1)} facilitator-hours per client`;
+                    })()}
+                </Typography>
+            </Box>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
                 {STAGE6_SPLIT_HELPER}
             </Typography>
@@ -128,8 +141,8 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, onClearRow, prev
                 <TableBody>
                     {STAGE6_TABLE_A_ROWS.map((row) => (
                         <TableRow key={row.key}>
-                            <TableCell>{row.pricePoint}</TableCell>
-                            <TableCell>{row.context}</TableCell>
+                            <TableCell>{withTerms(row.pricePoint)}</TableCell>
+                            <TableCell>{withTerms(row.context)}</TableCell>
                             <TableCell>{row.default}%</TableCell>
                             <TableCell>{row.min != null && row.max != null ? `${row.min}–${row.max}%` : '—'}</TableCell>
                             <TableCell>{row.source}</TableCell>
@@ -140,7 +153,7 @@ const StageAfford = ({ stage6, onRowFieldChange, onSplitChange, onClearRow, prev
             <Callout>{STAGE6_COLORADO_CAVEAT}</Callout>
 
             <Typography variant="subtitle2" fontWeight="bold" sx={{ mt: 3, mb: 1 }}>
-                Table D — % of People Who Can Afford at Various Price Points
+                Table D — Your Values: % Who Can Afford at Your Prices
             </Typography>
 
             <Table size="small">

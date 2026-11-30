@@ -6,9 +6,10 @@ import TableHeaderRow from './TableHeaderRow';
 import SourcesList from './SourcesList';
 import FunnelPlot from './FunnelPlot';
 import { isOverHundred, isOutOfBounds } from '../../utils/funnelCalculations';
-import { requiredFieldSx } from '../../constants/colors';
+import { requiredFieldSx, COLORS } from '../../constants/colors';
 import {
     STAGE5_LABEL,
+    STAGE5_TABLE_B_HINT,
     STAGE4_5_COMBINED_TABLE,
     STAGE5_CAVEAT,
     STAGE5_SOURCES,
@@ -16,10 +17,11 @@ import {
     PERCENT_OVER_100_ERROR,
     BOUNDS_ORDER_ERROR,
 } from '../../constants/funnelDefaults';
+import { withTerms } from '../common/Terms';
 
 // Stage 5 — Interest, Conditional on Awareness ("Among those who know about
 // it, who would actually consider it?").
-const StageInterest = ({ value, low, high, onChange, onRangeChange, previewRows }) => {
+const StageInterest = ({ value, low, high, awarenessInterestContext, filledFromLabel, onChange, onRangeChange, previewRows }) => {
     const hasPercentOver100 = [value, low, high].some(isOverHundred);
     const baseOutOfBounds = isOutOfBounds(low, value, high);
     return (
@@ -36,15 +38,15 @@ const StageInterest = ({ value, low, high, onChange, onRangeChange, previewRows 
                 Table B — Combined Awareness + Interest
             </Typography>
             <Table size="small">
-                <TableHeaderRow columns={['Context', 'Aware', 'Interest Given Aware', 'Combined', 'Rationale', 'Source']} />
+                <TableHeaderRow columns={['Context', 'Aware', 'Interest Given Aware', 'Combined (reference only)', 'Rationale', 'Source']} />
                 <TableBody>
                     {STAGE4_5_COMBINED_TABLE.map((row) => (
-                        <TableRow key={row.context} selected={!!row.isDefault}>
-                            <TableCell>{row.context}{row.isDefault ? ' (default)' : ''}</TableCell>
-                            <TableCell>{row.aware}</TableCell>
+                        <TableRow key={row.context} selected={!!row.key && row.key === awarenessInterestContext}>
+                            <TableCell>{row.context}</TableCell>
+                            <TableCell sx={{ width: 110, whiteSpace: 'nowrap' }}>{row.aware}</TableCell>
                             <TableCell>{row.interestGivenAware}</TableCell>
-                            <TableCell>{row.combined}</TableCell>
-                            <TableCell>{row.rationale}</TableCell>
+                            <TableCell sx={{ width: 145, color: COLORS.neutralGray }}>{row.combined}</TableCell>
+                            <TableCell>{withTerms(row.rationale)}</TableCell>
                             <TableCell>{row.source || '—'}</TableCell>
                         </TableRow>
                     ))}
@@ -55,6 +57,9 @@ const StageInterest = ({ value, low, high, onChange, onRangeChange, previewRows 
 
             <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>
                 {STAGE5_LABEL}
+            </Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                {STAGE5_TABLE_B_HINT}
             </Typography>
             <Box display="flex" justifyContent="center" gap={2} sx={{ mb: 0.5 }}>
                 <Box>
@@ -94,6 +99,11 @@ const StageInterest = ({ value, low, high, onChange, onRangeChange, previewRows 
                     />
                 </Box>
             </Box>
+            {filledFromLabel && (
+                <Typography variant="caption" color="text.secondary" display="block" textAlign="center" sx={{ mb: 1 }}>
+                    Filled from {filledFromLabel}. Edit as needed.
+                </Typography>
+            )}
             {hasPercentOver100 && (
                 <Alert severity="error" sx={{ mb: 2 }}>{PERCENT_OVER_100_ERROR}</Alert>
             )}

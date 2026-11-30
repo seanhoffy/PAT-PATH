@@ -7,16 +7,22 @@ import {
     Button,
     Stack,
     Box,
+    Alert,
 } from '@mui/material';
 import FunnelSection from '../funnel/FunnelSection';
 import { cellValuesFromResults } from '../../utils/funnelCalculations';
 
-const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, saving, modelCreatedOn, onFunnelStateChange, initialFunnelState, editingModelId, funnelReady }) => {
+const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, saving, modelCreatedOn, onFunnelStateChange, initialFunnelState, editingModelId, funnelReady, resultsPaused }) => {
 
     if (!results) return null;
 
     return (
         <Paper id="results-section" elevation={2} sx={{ mt: 4, p: 3 }}>
+            {resultsPaused && (
+                <Alert severity="warning" sx={{ mb: 2 }}>
+                    Results aren't updating while a required field above is blank. Fill it in and they'll update automatically.
+                </Alert>
+            )}
             <Grid container spacing={3} sx={{ mb: 2 }}>
                 <Grid item xs={12} sm={4}>
                     <Typography variant="h5" sx={{ mt: 2, mb: 2 }}>
@@ -30,7 +36,7 @@ const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, savin
                 </Grid>
                 <Grid item xs={12} sm={4}>
                     <Typography variant="h6" sx={{ mt: 3, mb: 2 }}>
-                        Based on Trial Exclusion Criteria*
+                        Based on clinical trial exclusion criteria*
                     </Typography>
                 </Grid>
                 <Grid item xs={12} sm={4}>

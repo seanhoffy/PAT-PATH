@@ -1,5 +1,7 @@
 import { Paper, Typography, Table, TableBody, TableRow, TableCell } from '@mui/material';
 import TableHeaderRow from './TableHeaderRow';
+import Callout from './Callout';
+import { STAGE9_MONTE_CARLO_EXPLAINER } from '../../constants/funnelDefaults';
 
 // Stage 9, component 2 — Monte Carlo Simulation Results. Read-only: Lower
 // Bound and Upper Bound are the 10th/90th percentile of a 100,000-run
@@ -11,6 +13,7 @@ import TableHeaderRow from './TableHeaderRow';
 const ScenarioExplorerTable = ({ scenario }) => (
     <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
         <Typography variant="h5" sx={{ mb: 2 }}>Monte Carlo Simulation Results</Typography>
+        <Callout title="What is a Monte Carlo simulation?">{STAGE9_MONTE_CARLO_EXPLAINER}</Callout>
         <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
             Table G — Monte Carlo Simulation Results
         </Typography>

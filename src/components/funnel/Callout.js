@@ -1,5 +1,6 @@
 import { Paper, Typography } from '@mui/material';
 import { COLORS } from '../../constants/colors';
+import { withTerms } from '../common/Terms';
 
 // Shared bordered-box treatment for static caveats/footnotes/rationale/preamble
 // text throughout the funnel section. Deliberately reuses the app's existing
@@ -23,7 +24,7 @@ const Callout = ({ title, children, sx }) => (
             </Typography>
         )}
         <Typography variant="body2" color="text.secondary" component="div">
-            {children}
+            {withTerms(children)}
         </Typography>
     </Paper>
 );

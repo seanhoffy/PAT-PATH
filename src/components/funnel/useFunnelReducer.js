@@ -49,19 +49,30 @@ export const initialFunnelState = () => ({
     // manually-typed override maps.
     scenario: {
         seed: Math.floor(Math.random() * 2 ** 31),
-        moderateOverrides: {},
     },
 });
 
 export const funnelReducer = (state, action) => {
     switch (action.type) {
         case 'SET_CONTEXT': {
-            // Switching context no longer auto-fills Stage 4/5/7 — it only
-            // changes which reference row each stage's "defaults" table
-            // highlights. Silently overwriting a blank-or-typed value here
-            // would undercut the whole point of starting these fields empty.
+            // Changes the selected bucket only (table highlight) — used when
+            // the user chooses to keep their own values over the bucket's.
             const { dropdown, value } = action;
             return { ...state, contexts: { ...state.contexts, [dropdown]: value } };
+        }
+
+        case 'APPLY_CONTEXT_FILL': {
+            // W1 (beta testing): picking a bucket fills its stages' base/
+            // lower/upper values, which stay editable. Fields start blank and
+            // nothing fills on load, so the values only ever come from a
+            // bucket the user actively chose; FunnelSection asks before this
+            // overwrites anything they typed.
+            const { dropdown, value, fill } = action; // fill: { stage4: {value, low, high}, ... }
+            const next = { ...state, contexts: { ...state.contexts, [dropdown]: value } };
+            Object.entries(fill).forEach(([stage, values]) => {
+                next[stage] = { ...state[stage], ...values };
+            });
+            return next;
         }
 
         case 'SET_FUNNEL_INPUT_SELECTION':
@@ -116,26 +127,6 @@ export const funnelReducer = (state, action) => {
 
         case 'REMOVE_CAPACITY_CAP':
             return { ...state, stage8: { ...state.stage8, capacityCapApplied: false } };
-
-        case 'SET_SCENARIO_CELL': {
-            // Conservative/Optimistic are no longer manually-typed (they're
-            // simulation-derived) — this only ever adjusts the Moderate column now.
-            const { stage, value } = action;
-            return {
-                ...state,
-                scenario: {
-                    ...state.scenario,
-                    moderateOverrides: { ...state.scenario.moderateOverrides, [stage]: value },
-                },
-            };
-        }
-
-        case 'RESET_SCENARIO_EXPLORER':
-            // Preserve `seed` — only Moderate's overrides are ever reset now.
-            return {
-                ...state,
-                scenario: { ...state.scenario, moderateOverrides: {} },
-            };
 
         default:
             return state;

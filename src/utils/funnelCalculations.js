@@ -2,10 +2,66 @@
 // No React/DOM references so these are reusable across the on-screen components,
 // the PDF export, and (if ever added) tests.
 
-import { STAGE8_SITE_MODE_SITE_BY_SITE } from '../constants/funnelDefaults';
+import {
+    STAGE8_SITE_MODE_SITE_BY_SITE,
+    STAGE4_CONTEXT_DEFAULTS,
+    STAGE5_CONTEXT_DEFAULTS,
+    STAGE7_CONTEXT_DEFAULTS,
+} from '../constants/funnelDefaults';
 import { runFunnelSimulation } from './monteCarlo';
 
 const isBlank = (v) => v === '' || v === null || v === undefined || Number.isNaN(Number(v));
+
+// Which stages each context dropdown fills, and from which bucket table.
+const CONTEXT_FILL_SOURCES = {
+    awarenessInterest: { stage4: STAGE4_CONTEXT_DEFAULTS, stage5: STAGE5_CONTEXT_DEFAULTS },
+    geographicAccess: { stage7: STAGE7_CONTEXT_DEFAULTS },
+};
+
+// Parses a bucket's display range ('55–65%' or a single '47%') into numeric
+// bounds. A single-value bucket gets low = high = value, which the Monte
+// Carlo treats identically to blank bounds (zero variance).
+const parseRangeLabel = (range, fallback) => {
+    const nums = String(range ?? '').match(/\d+(\.\d+)?/g)?.map(Number) ?? [];
+    if (nums.length === 0) return { low: fallback, high: fallback };
+    return { low: nums[0], high: nums[nums.length - 1] };
+};
+
+/**
+ * Base/lower/upper values a context bucket fills in (W1), keyed by stage:
+ * e.g. getContextFillValues('awarenessInterest', 'progressiveUrban') →
+ * { stage4: { value: 60, low: 55, high: 65 }, stage5: { value: 52, low: 50, high: 55 } }.
+ * Returns {} for a blank or unknown bucket.
+ */
+export const getContextFillValues = (dropdown, contextKey) => {
+    const sources = CONTEXT_FILL_SOURCES[dropdown] || {};
+    const fill = {};
+    Object.entries(sources).forEach(([stage, table]) => {
+        const row = table[contextKey];
+        if (!row) return;
+        fill[stage] = { value: row.value, ...parseRangeLabel(row.range, row.value) };
+    });
+    return fill;
+};
+
+/**
+ * True when the user has typed something into any field a bucket would
+ * fill, and it differs from what the bucket would put there — i.e. filling
+ * would overwrite their own numbers, so ask first.
+ */
+export const contextFillWouldOverwrite = (funnelState, fill) =>
+    Object.entries(fill).some(([stage, values]) =>
+        ['value', 'low', 'high'].some((field) => {
+            const current = funnelState?.[stage]?.[field];
+            return !isBlank(current) && Number(current) !== values[field];
+        })
+    );
+
+/** True when a stage's current values exactly match the bucket's fill. */
+export const stageMatchesContextFill = (stageState, fillValues) =>
+    !!fillValues && ['value', 'low', 'high'].every((field) =>
+        !isBlank(stageState?.[field]) && Number(stageState[field]) === fillValues[field]
+    );
 
 /**
  * True for any entered (non-blank) value over 100 — shared by every % field
@@ -328,14 +384,15 @@ export const buildPartialFunnelRows = (startN, funnelState, upToKey) => {
 };
 
 /**
- * The Moderate column always reflects the live Stage 4-7 inputs, unless the
- * user has directly overridden a specific cell in the Scenario Explorer.
+ * The base case (Moderate column) always reflects the live Stage 4-7 inputs.
+ * Older saved models may still carry `scenario.moderateOverrides` from when
+ * the Scenario Explorer cells were editable; it's deliberately ignored.
  */
 export const getModeratePercents = (funnelState) => ({
-    stage4: funnelState.scenario.moderateOverrides.stage4 ?? funnelState.stage4.value,
-    stage5: funnelState.scenario.moderateOverrides.stage5 ?? funnelState.stage5.value,
-    stage6: funnelState.scenario.moderateOverrides.stage6 ?? getStage6Value(funnelState.stage6),
-    stage7: funnelState.scenario.moderateOverrides.stage7 ?? funnelState.stage7.value,
+    stage4: funnelState.stage4.value,
+    stage5: funnelState.stage5.value,
+    stage6: getStage6Value(funnelState.stage6),
+    stage7: funnelState.stage7.value,
 });
 
 // Fixed forever once shipped — changing it would reshuffle every
@@ -366,25 +423,13 @@ const toRangeTriple = (modeValue, low, high) => {
  */
 export const getFunnelSimulationRanges = (funnelState, moderatePercents) => {
     const stage6 = funnelState.stage6 || {};
-    const stage6Override = funnelState.scenario?.moderateOverrides?.stage6;
     const splitWeight = (isBlank(stage6.pctIndividual) ? 0 : Number(stage6.pctIndividual)) / 100;
 
-    // A direct Moderate-column override for Can afford is a single flat %,
-    // not an Individual/Group breakdown — there's no principled way to
-    // redistribute it across the two arms, so it's treated as a fixed value
-    // (zero variance) for the simulation, same as pinning any other stage to
-    // one number with no range.
-    const stage6Ranges = !isBlank(stage6Override)
-        ? {
-            individual: toRangeTriple(stage6Override, stage6Override, stage6Override),
-            group: toRangeTriple(stage6Override, stage6Override, stage6Override),
-            splitWeight,
-        }
-        : {
-            individual: toRangeTriple(stage6.individual?.pct, stage6.individual?.low, stage6.individual?.high),
-            group: toRangeTriple(stage6.group?.pct, stage6.group?.low, stage6.group?.high),
-            splitWeight,
-        };
+    const stage6Ranges = {
+        individual: toRangeTriple(stage6.individual?.pct, stage6.individual?.low, stage6.individual?.high),
+        group: toRangeTriple(stage6.group?.pct, stage6.group?.low, stage6.group?.high),
+        splitWeight,
+    };
 
     return {
         stage4: toRangeTriple(moderatePercents.stage4, funnelState.stage4?.low, funnelState.stage4?.high),
@@ -519,8 +564,8 @@ export const deriveFunnelCore = (funnelState, cellValues) => {
 
 /**
  * The expensive half: the Monte Carlo Scenario Explorer (100,000-iteration
- * simulation). Depends only on funnelInputN and Stages 4-7 / the scenario
- * overrides — never on Stage 8 — so callers that re-render on every
+ * simulation). Depends only on funnelInputN and Stages 4-7 (plus the
+ * simulation seed) — never on Stage 8 — so callers that re-render on every
  * keystroke (FunnelSection) can memoize this separately and skip it
  * entirely when, say, a Stage 8 capacity field changes.
  */

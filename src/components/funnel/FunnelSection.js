@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Box, Typography, Alert, Paper } from '@mui/material';
 import { COLORS } from '../../constants/colors';
 import MethodsPreamble from './MethodsPreamble';
@@ -12,9 +12,23 @@ import InputsRecapTable from './InputsRecapTable';
 import ScenarioExplorerTable from './ScenarioExplorerTable';
 import DemandDistributionChart from './DemandDistributionChart';
 import Callout from './Callout';
+import ContextFillDialog from '../dialogs/ContextFillDialog';
 import { useFunnelReducer } from './useFunnelReducer';
-import { deriveFunnelCore, buildFunnelScenario, buildPartialFunnelRows, validateFunnelRequiredStages, getStageInputBounds, getStage6SplitFootnote } from '../../utils/funnelCalculations';
-import { STAGE9_MONTE_CARLO_EXPLAINER } from '../../constants/funnelDefaults';
+import { deriveFunnelCore, buildFunnelScenario, buildPartialFunnelRows, validateFunnelRequiredStages, getStageInputBounds, getStage6SplitFootnote, getContextFillValues, contextFillWouldOverwrite, stageMatchesContextFill } from '../../utils/funnelCalculations';
+import { AWARENESS_INTEREST_CONTEXTS, GEOGRAPHIC_ACCESS_CONTEXTS } from '../../constants/funnelDefaults';
+
+const CONTEXT_LISTS = {
+    awarenessInterest: AWARENESS_INTEREST_CONTEXTS,
+    geographicAccess: GEOGRAPHIC_ACCESS_CONTEXTS,
+};
+const CONTEXT_STAGE_NAMES = {
+    awarenessInterest: 'Awareness and Interest',
+    geographicAccess: 'Geographic Accessibility',
+};
+// Amber that stays readable on the dark-blue results banner.
+const CAP_ON_COLOR = '#FFC266';
+
+const contextLabel = (dropdown, key) => CONTEXT_LISTS[dropdown].find((c) => c.key === key)?.label;
 
 // Top-level container for Stages 4-9. Owns the reducer and composes every
 // cross-cutting piece and stage subcomponent. Lifts its whole state upward
@@ -22,6 +36,27 @@ import { STAGE9_MONTE_CARLO_EXPLAINER } from '../../constants/funnelDefaults';
 // pattern already used elsewhere in the app.
 const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     const [state, dispatch] = useFunnelReducer(initialState);
+    // A bucket pick waiting on the "replace your values?" dialog (W1).
+    const [pendingContextFill, setPendingContextFill] = useState(null);
+
+    // Picking a bucket fills its stages' values; if that would overwrite
+    // numbers the user typed, ask first.
+    const handleContextChange = (dropdown, value) => {
+        const fill = getContextFillValues(dropdown, value);
+        if (contextFillWouldOverwrite(state, fill)) {
+            setPendingContextFill({ dropdown, value, fill });
+        } else {
+            dispatch({ type: 'APPLY_CONTEXT_FILL', dropdown, value, fill });
+        }
+    };
+
+    // "Filled from <bucket>. Edit as needed." shows while a stage still
+    // holds exactly its selected bucket's values.
+    const filledFromLabel = (dropdown, stage) => {
+        const key = state.contexts[dropdown];
+        const fill = getContextFillValues(dropdown, key)[stage];
+        return stageMatchesContextFill(state[stage], fill) ? contextLabel(dropdown, key) : null;
+    };
 
     const {
         funnelInputN,
@@ -63,6 +98,9 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     // simulated number next to it would read as a lower bound above the
     // estimate. Scoped to this hero display only — the Scenario Explorer
     // table below keeps showing the uncapped simulated figures.
+    const capApplied = state.stage8.capacityCapApplied && capacityReady;
+    const capacityShown = capacityReady && state.stage8.facilitators !== '' && state.stage8.facilitators !== null && state.stage8.facilitators !== undefined;
+
     const displayConservative = state.stage8.capacityCapApplied
         ? Math.min(scenario.conservative.effectiveDemand, displayedEffectiveDemand)
         : scenario.conservative.effectiveDemand;
@@ -104,6 +142,21 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                 Reference info and typical ranges are provided if needed. All required fields are light blue.
             </Callout>
 
+            <ContextFillDialog
+                open={!!pendingContextFill}
+                bucketLabel={pendingContextFill && contextLabel(pendingContextFill.dropdown, pendingContextFill.value)}
+                stageNames={pendingContextFill && CONTEXT_STAGE_NAMES[pendingContextFill.dropdown]}
+                onUseBucket={() => {
+                    dispatch({ type: 'APPLY_CONTEXT_FILL', ...pendingContextFill });
+                    setPendingContextFill(null);
+                }}
+                onKeepMine={() => {
+                    dispatch({ type: 'SET_CONTEXT', dropdown: pendingContextFill.dropdown, value: pendingContextFill.value });
+                    setPendingContextFill(null);
+                }}
+                onClose={() => setPendingContextFill(null)}
+            />
+
             <FunnelInputSelector
                 cellValues={cellValues}
                 selection={state.funnelInputSelection}
@@ -115,7 +168,8 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                 low={state.stage4.low}
                 high={state.stage4.high}
                 awarenessInterestContext={state.contexts.awarenessInterest}
-                onContextChange={(dropdown, value) => dispatch({ type: 'SET_CONTEXT', dropdown, value })}
+                filledFromLabel={filledFromLabel('awarenessInterest', 'stage4')}
+                onContextChange={handleContextChange}
                 onChange={(value) => dispatch({ type: 'SET_STAGE_VALUE', stage: 'stage4', value })}
                 onRangeChange={(bound, value) => dispatch({ type: 'SET_STAGE_RANGE', stage: 'stage4', bound, value })}
                 previewRows={stage4PreviewRows}
@@ -125,6 +179,8 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                 value={state.stage5.value}
                 low={state.stage5.low}
                 high={state.stage5.high}
+                awarenessInterestContext={state.contexts.awarenessInterest}
+                filledFromLabel={filledFromLabel('awarenessInterest', 'stage5')}
                 onChange={(value) => dispatch({ type: 'SET_STAGE_VALUE', stage: 'stage5', value })}
                 onRangeChange={(bound, value) => dispatch({ type: 'SET_STAGE_RANGE', stage: 'stage5', bound, value })}
                 previewRows={stage5PreviewRows}
@@ -132,6 +188,8 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
 
             <StageAfford
                 stage6={state.stage6}
+                hoursIndividual={state.stage8.hoursIndividual}
+                hoursGroup={state.stage8.hoursGroup}
                 onRowFieldChange={(row, field, value) => dispatch({ type: 'SET_STAGE6_ROW_FIELD', row, field, value })}
                 onSplitChange={(value) => dispatch({ type: 'SET_STAGE6_SPLIT', value })}
                 onClearRow={(row) => dispatch({ type: 'CLEAR_STAGE6_ROW', row })}
@@ -143,7 +201,8 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                 low={state.stage7.low}
                 high={state.stage7.high}
                 geographicAccessContext={state.contexts.geographicAccess}
-                onContextChange={(dropdown, value) => dispatch({ type: 'SET_CONTEXT', dropdown, value })}
+                filledFromLabel={filledFromLabel('geographicAccess', 'stage7')}
+                onContextChange={handleContextChange}
                 onChange={(value) => dispatch({ type: 'SET_STAGE_VALUE', stage: 'stage7', value })}
                 onRangeChange={(bound, value) => dispatch({ type: 'SET_STAGE_RANGE', stage: 'stage7', bound, value })}
                 previewRows={stage7PreviewRows}
@@ -208,11 +267,27 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                                 </Typography>
                             </Box>
                         </Box>
-                        {state.stage8.capacityCapApplied && (
-                            <Typography variant="body2" sx={{ mt: 1, opacity: 0.85 }}>
-                                (capacity cap applied)
+                        {/* Capacity is a qualifier on the demand figure, not a second
+                            headline. It turns amber while the capacity cap is on. */}
+                        <Box
+                            sx={{
+                                mt: 2,
+                                pt: 1.5,
+                                borderTop: '1px solid rgba(255, 255, 255, 0.25)',
+                                color: capApplied ? CAP_ON_COLOR : 'inherit',
+                            }}
+                        >
+                            <Typography variant="body1" sx={{ opacity: capApplied ? 1 : 0.85 }}>
+                                Estimated provider capacity:{' '}
+                                <strong>{capacityShown ? `${Math.round(capacityN).toLocaleString()}/yr` : '—'}</strong>
+                                {!capacityShown && ' (complete Provider Capacity to see this)'}
                             </Typography>
-                        )}
+                            {capApplied && (
+                                <Typography variant="body2">
+                                    Capacity cap on: the demand shown above is limited to capacity.
+                                </Typography>
+                            )}
+                        </Box>
                     </Paper>
 
                     <InputsRecapTable funnelRows={funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(state.stage6)} />
@@ -224,8 +299,6 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                     )}
 
                     <ScenarioExplorerTable scenario={scenario} />
-
-                    <Callout title="What is a Monte Carlo simulation?">{STAGE9_MONTE_CARLO_EXPLAINER}</Callout>
 
                     <DemandDistributionChart
                         simulationRuns={scenario.simulationRuns}

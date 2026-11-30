@@ -3,6 +3,7 @@ import {
     Paper, Box, Typography, TextField, Grid, Alert, Button, List, ListItem, Link, Collapse, Divider,
     Radio, RadioGroup, FormControlLabel, IconButton, Stack,
 } from '@mui/material';
+import { NumericFormat } from 'react-number-format';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutline';
 import AddIcon from '@mui/icons-material/Add';
 import ProbabilityTypeTag from './ProbabilityTypeTag';
@@ -17,7 +18,6 @@ import {
     STAGE8_CONVERSION_FACTOR_LABEL,
     STAGE8_CONVERSION_FACTOR_MIN,
     STAGE8_CONVERSION_FACTOR_MAX,
-    STAGE8_CONVERSION_FACTOR_STEP,
     STAGE8_CONVERSION_FACTOR_HELPER,
     STAGE8_CONVERSION_FACTOR_WARNING,
     STAGE8_CONVERSION_FACTOR_ILLUSTRATIVE_RANGE,
@@ -65,6 +65,7 @@ import {
     STAGE8_SOURCES,
     PROBABILITY_TYPES,
 } from '../../constants/funnelDefaults';
+import { withTerms } from '../common/Terms';
 
 const isBlank = (v) => v === '' || v === null || v === undefined || Number.isNaN(Number(v));
 
@@ -74,15 +75,18 @@ const MARSEILLE_SOURCE_URL = 'https://pubmed.ncbi.nlm.nih.gov/38125286/';
 const linkifyMarseille = (text) => {
     const marker = 'Marseille et al. 2023';
     const idx = text.indexOf(marker);
-    if (idx === -1) return text;
+    if (idx === -1) return withTerms(text);
     return (
         <>
-            {text.slice(0, idx)}
+            {withTerms(text.slice(0, idx))}
             <Link href={MARSEILLE_SOURCE_URL} target="_blank" rel="noopener noreferrer">{marker}</Link>
-            {text.slice(idx + marker.length)}
+            {withTerms(text.slice(idx + marker.length))}
         </>
     );
 };
+
+// NumericFormat → stage value: blank stays '' (not 0), otherwise a number.
+const toFieldValue = (values) => (values.value === '' ? '' : values.floatValue);
 
 const LABEL_SX = { mb: 1, fontWeight: 500, minHeight: '3.4rem', display: 'flex', alignItems: 'flex-end' };
 
@@ -112,7 +116,7 @@ const MetricCard = ({ label, value, sm, highlight }) => (
                 borderColor: highlight ? 'warning.main' : 'transparent',
             }}
         >
-            <Typography variant="body2" color="text.secondary">{label}</Typography>
+            <Typography variant="body2" color="text.secondary">{withTerms(label)}</Typography>
             <Typography variant="h6" fontWeight="bold" color={highlight ? 'warning.dark' : 'text.primary'}>{value}</Typography>
         </Paper>
     </Grid>
@@ -186,31 +190,32 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
             <Grid container spacing={3} sx={{ mb: 1 }}>
                 <Grid item xs={12} sm={6}>
                     <Typography variant="body2" sx={LABEL_SX}>{STAGE8_FACILITATORS_LABEL}</Typography>
-                    <TextField
+                    <NumericFormat
+                        customInput={TextField}
                         fullWidth
-                        type="number"
+                        allowNegative={false}
                         value={stage8.facilitators}
-                        onChange={(e) => onFieldChange('facilitators', e.target.value === '' ? '' : Number(e.target.value))}
-                        inputProps={{ min: 0, step: 1, 'aria-label': STAGE8_FACILITATORS_LABEL, style: { textAlign: 'center' } }}
+                        onValueChange={(values) => onFieldChange('facilitators', toFieldValue(values))}
+                        inputProps={{ 'aria-label': STAGE8_FACILITATORS_LABEL, style: { textAlign: 'center' } }}
                         helperText={
                             <>
                                 {STAGE8_FACILITATORS_HELPER}{' '}
-                                <Box component="span" sx={{ fontWeight: 700 }}>{STAGE8_FACILITATORS_FTE_NOTE}</Box>
+                                <Box component="span" sx={{ fontWeight: 700 }}>{withTerms(STAGE8_FACILITATORS_FTE_NOTE)}</Box>
                             </>
                         }
                     />
                 </Grid>
                 <Grid item xs={12} sm={6}>
                     <Typography variant="body2" sx={LABEL_SX}>{STAGE8_CONVERSION_FACTOR_LABEL}</Typography>
-                    <TextField
+                    <NumericFormat
+                        customInput={TextField}
                         fullWidth
-                        type="number"
+                        allowNegative={false}
+                        isAllowed={({ floatValue }) => floatValue === undefined
+                            || (floatValue >= STAGE8_CONVERSION_FACTOR_MIN && floatValue <= STAGE8_CONVERSION_FACTOR_MAX)}
                         value={stage8.conversionFactor}
-                        onChange={(e) => onFieldChange('conversionFactor', e.target.value === '' ? '' : Number(e.target.value))}
+                        onValueChange={(values) => onFieldChange('conversionFactor', toFieldValue(values))}
                         inputProps={{
-                            min: STAGE8_CONVERSION_FACTOR_MIN,
-                            max: STAGE8_CONVERSION_FACTOR_MAX,
-                            step: STAGE8_CONVERSION_FACTOR_STEP,
                             'aria-label': STAGE8_CONVERSION_FACTOR_LABEL,
                             style: { textAlign: 'center' },
                         }}
@@ -241,26 +246,28 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
             <Grid container spacing={3} sx={{ mb: 1 }}>
                 <Grid item xs={12} sm={6}>
                     <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>{underlineWord(STAGE8_HOURS_INDIVIDUAL_LABEL, 'individual')}</Typography>
-                    <TextField
+                    <NumericFormat
+                        customInput={TextField}
                         fullWidth
-                        type="number"
+                        allowNegative={false}
                         disabled={pctEntered && pctIndividualNum === 0}
                         value={stage8.hoursIndividual}
-                        onChange={(e) => onFieldChange('hoursIndividual', e.target.value === '' ? '' : Number(e.target.value))}
+                        onValueChange={(values) => onFieldChange('hoursIndividual', toFieldValue(values))}
                         inputProps={{ 'aria-label': STAGE8_HOURS_INDIVIDUAL_LABEL, style: { textAlign: 'center' } }}
                         helperText={linkifyMarseille(STAGE8_HOURS_INDIVIDUAL_SOURCE_NOTE)}
                     />
                 </Grid>
                 <Grid item xs={12} sm={6}>
                     <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>{underlineWord(STAGE8_HOURS_GROUP_LABEL, 'group')}</Typography>
-                    <TextField
+                    <NumericFormat
+                        customInput={TextField}
                         fullWidth
-                        type="number"
+                        allowNegative={false}
                         disabled={pctEntered && pctIndividualNum === 100}
                         value={stage8.hoursGroup}
-                        onChange={(e) => onFieldChange('hoursGroup', e.target.value === '' ? '' : Number(e.target.value))}
+                        onValueChange={(values) => onFieldChange('hoursGroup', toFieldValue(values))}
                         inputProps={{ 'aria-label': STAGE8_HOURS_GROUP_LABEL, style: { textAlign: 'center' } }}
-                        helperText={STAGE8_HOURS_GROUP_SOURCE_NOTE}
+                        helperText={linkifyMarseille(STAGE8_HOURS_GROUP_SOURCE_NOTE)}
                     />
                 </Grid>
             </Grid>
@@ -273,11 +280,12 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
             </Link>
             <Collapse in={openDisclosures.advanced}>
                 <Box sx={{ mb: 1 }}>
-                    <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>{STAGE8_ANNUAL_HOURS_LABEL}</Typography>
-                    <TextField
-                        type="number"
+                    <Typography variant="body2" sx={{ mb: 1, fontWeight: 500 }}>{withTerms(STAGE8_ANNUAL_HOURS_LABEL)}</Typography>
+                    <NumericFormat
+                        customInput={TextField}
+                        allowNegative={false}
                         value={stage8.annualHoursPerFTE}
-                        onChange={(e) => onFieldChange('annualHoursPerFTE', e.target.value === '' ? '' : Number(e.target.value))}
+                        onValueChange={(values) => onFieldChange('annualHoursPerFTE', toFieldValue(values))}
                         inputProps={{ 'aria-label': STAGE8_ANNUAL_HOURS_LABEL, style: { textAlign: 'center' } }}
                         sx={{ width: 200, mb: 1 }}
                     />
@@ -332,22 +340,24 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                     <Grid container spacing={3} sx={{ mb: 1 }}>
                         <Grid item xs={12} sm={6}>
                             <Typography variant="body2" sx={LABEL_SX}>{STAGE8_SITES_LABEL}</Typography>
-                            <TextField
+                            <NumericFormat
+                                customInput={TextField}
                                 fullWidth
-                                type="number"
+                                allowNegative={false}
                                 value={stage8.sites}
-                                onChange={(e) => onFieldChange('sites', e.target.value === '' ? '' : Number(e.target.value))}
-                                inputProps={{ min: 0, step: 1, 'aria-label': STAGE8_SITES_LABEL, style: { textAlign: 'center' } }}
+                                onValueChange={(values) => onFieldChange('sites', toFieldValue(values))}
+                                inputProps={{ 'aria-label': STAGE8_SITES_LABEL, style: { textAlign: 'center' } }}
                                 helperText={STAGE8_SITES_HELPER}
                             />
                         </Grid>
                         <Grid item xs={12} sm={6}>
                             <Typography variant="body2" sx={LABEL_SX}>{STAGE8_CLIENTS_PER_SITE_LABEL}</Typography>
-                            <TextField
+                            <NumericFormat
+                                customInput={TextField}
                                 fullWidth
-                                type="number"
+                                allowNegative={false}
                                 value={stage8.clientsPerSite}
-                                onChange={(e) => onFieldChange('clientsPerSite', e.target.value === '' ? '' : Number(e.target.value))}
+                                onValueChange={(values) => onFieldChange('clientsPerSite', toFieldValue(values))}
                                 inputProps={{ 'aria-label': STAGE8_CLIENTS_PER_SITE_LABEL, style: { textAlign: 'center' } }}
                                 helperText={`${STAGE8_CLIENTS_PER_SITE_SOURCE_NOTE} ${STAGE8_CLIENTS_PER_SITE_HELPER}`}
                             />
@@ -362,20 +372,22 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                         </Stack>
                         {siteGroups.map((row, index) => (
                             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} alignItems="center" key={row.id} sx={{ mb: 1.5 }}>
-                                <TextField
+                                <NumericFormat
+                                    customInput={TextField}
                                     fullWidth
-                                    type="number"
+                                    allowNegative={false}
                                     value={row.count}
-                                    onChange={(e) => handleSiteGroupChange(row.id, 'count', e.target.value === '' ? '' : Number(e.target.value))}
-                                    inputProps={{ min: 0, step: 1, 'aria-label': `${STAGE8_SITE_GROUP_COUNT_LABEL} — row ${index + 1}`, style: { textAlign: 'center' } }}
+                                    onValueChange={(values) => handleSiteGroupChange(row.id, 'count', toFieldValue(values))}
+                                    inputProps={{ 'aria-label': `${STAGE8_SITE_GROUP_COUNT_LABEL} — row ${index + 1}`, style: { textAlign: 'center' } }}
                                     sx={{ flex: 1 }}
                                 />
-                                <TextField
+                                <NumericFormat
+                                    customInput={TextField}
                                     fullWidth
-                                    type="number"
+                                    allowNegative={false}
                                     value={row.clientsPerSite}
-                                    onChange={(e) => handleSiteGroupChange(row.id, 'clientsPerSite', e.target.value === '' ? '' : Number(e.target.value))}
-                                    inputProps={{ min: 0, 'aria-label': `${STAGE8_SITE_GROUP_CLIENTS_LABEL} — row ${index + 1}`, style: { textAlign: 'center' } }}
+                                    onValueChange={(values) => handleSiteGroupChange(row.id, 'clientsPerSite', toFieldValue(values))}
+                                    inputProps={{ 'aria-label': `${STAGE8_SITE_GROUP_CLIENTS_LABEL} — row ${index + 1}`, style: { textAlign: 'center' } }}
                                     sx={{ flex: 1 }}
                                 />
                                 <IconButton
@@ -406,7 +418,7 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                 )}
 
                 {showInteractionWarning && (
-                    <Alert severity="warning" sx={{ mb: 2 }}>{STAGE8_SITE_INTERACTION_WARNING}</Alert>
+                    <Alert severity="warning" sx={{ mb: 2 }}>{withTerms(STAGE8_SITE_INTERACTION_WARNING)}</Alert>
                 )}
             </Collapse>
 
@@ -448,7 +460,7 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                 {STAGE8_BENCHMARK_NOTE}
                 {detail.providerReady && (
                     ' ' + (detail.sitesFilled
-                        ? `${STAGE8_CAPACITY_STATEMENT_WITH_SITE_PREFIX} ${Math.round(detail.capacity).toLocaleString()} clients per year. That figure is compared against your Stage 7 demand; if demand is higher, the model will flag it and offer an optional cap.`
+                        ? `${STAGE8_CAPACITY_STATEMENT_WITH_SITE_PREFIX} ${Math.round(detail.capacity).toLocaleString()} clients per year. That figure is compared against your estimated demand; if demand is higher, the model will flag it and offer an optional cap.`
                         : STAGE8_CAPACITY_STATEMENT_NO_SITE)
                 )}
             </Typography>
@@ -514,7 +526,7 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                 <List dense>
                     {STAGE8_WORKFORCE_PIPELINE_NOTES.map((note) => (
                         <ListItem key={note} sx={{ display: 'list-item', listStyleType: 'disc', ml: 2 }}>
-                            <Typography variant="body2" color="text.secondary">{note}</Typography>
+                            <Typography variant="body2" color="text.secondary">{withTerms(note)}</Typography>
                         </ListItem>
                     ))}
                 </List>

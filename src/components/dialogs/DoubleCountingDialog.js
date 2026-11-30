@@ -10,9 +10,10 @@ import {
     TextField,
     InputAdornment,
 } from '@mui/material';
+import { NumericFormat } from 'react-number-format';
 import { DOUBLE_COUNTING_FIELDS } from '../../constants/formFields';
 
-const DoubleCountingDialog = ({ open, onClose, formData, onInputChange }) => {
+const DoubleCountingDialog = ({ open, onClose, formData, onNumericChange }) => {
     return (
         <Dialog open={open} onClose={onClose} fullWidth maxWidth="lg">
             <DialogTitle>Adjust Exclusion Criteria for Double Counting</DialogTitle>
@@ -33,16 +34,17 @@ const DoubleCountingDialog = ({ open, onClose, formData, onInputChange }) => {
                     <Grid container spacing={3}>
                         {DOUBLE_COUNTING_FIELDS.map(([key, label]) => (
                             <Grid item xs={12} sm={6} md={4} key={key}>
-                                <TextField
+                                <NumericFormat
+                                    customInput={TextField}
                                     fullWidth
                                     label={label}
                                     name={key}
-                                    type="number"
+                                    allowNegative={false}
                                     InputProps={{
                                         endAdornment: <InputAdornment position="end">%</InputAdornment>,
                                     }}
-                                    value={formData[key]}
-                                    onChange={onInputChange}
+                                    value={formData[key] ?? ''}
+                                    onValueChange={onNumericChange(key)}
                                     variant="outlined"
                                 />
                             </Grid>

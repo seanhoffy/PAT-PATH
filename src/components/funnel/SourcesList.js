@@ -1,4 +1,5 @@
 import { Box, Typography } from '@mui/material';
+import { withTerms } from '../common/Terms';
 
 // Shared numbered-list treatment for a stage's "Sources" citations. Each
 // instance is its own <ol>, so numbering restarts at 1 per section rather
@@ -17,7 +18,7 @@ const SourcesList = ({ sources }) => (
                     color="text.secondary"
                     sx={{ breakInside: 'avoid', mb: 0.5 }}
                 >
-                    {source}
+                    {withTerms(source)}
                 </Typography>
             ))}
         </Box>

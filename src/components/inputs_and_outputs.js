@@ -29,13 +29,15 @@ import { INFO_DIALOGS } from '../constants/infoDialogs';
 import { COLORS, requiredFieldSx } from '../constants/colors';
 import { CALCULATION_CONSTANTS } from '../constants/calculations';
 import { calculateAllResults, formatResultsForModel, scrollToBottom } from '../utils/calculations';
-import { isStringField, validateFormData } from '../utils/formValidation';
+import { isStringField, validateFormData, isLegacyMDDCount } from '../utils/formValidation';
 import { validateFunnelRequiredStages } from '../utils/funnelCalculations';
 import { fetchUserModel, updateUserModel, addSavedModel, updateSavedModel, fetchUserFormState, saveUserFormState, clearUserFormState } from '../utils/firebaseHelpers';
 import { getPSTDateTime } from '../utils/dateTimeHelpers';
 import BetaNotice from './BetaNotice';
 
 const buildInitialFormData = () => ({
+    adultPopulation: null,
+    MDD_P: null,
     MDD: null,
     TRD_P: null,
     TRD: 0,
@@ -159,6 +161,20 @@ const InputsForm = () => {
         };
     }, [user?.uid, formData, results, modelCreatedOn, funnelState, editingModelId]);
 
+    // Once results exist (after the first Calculate, or a restored session),
+    // keep them in step with the inputs above instead of letting them go
+    // silently stale. While a required field is blank the last results stay
+    // on screen and ResultsDisplay says they're paused.
+    const formValid = validateFormData(formData).isValid;
+    useEffect(() => {
+        if (!results || !formValid) return;
+        const recalculated = calculateAllResults(formData);
+        if (JSON.stringify(recalculated) === JSON.stringify(results)) return;
+        setResults(recalculated);
+        setModel(formatResultsForModel(recalculated));
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [formData]);
+
     // Update model in Firestore when it changes
     const updateModelInFirestore = useCallback(async () => {
         if (user?.uid && model.length > 0) {
@@ -190,10 +206,23 @@ const InputsForm = () => {
 
             const newData = { ...prev, [name]: newValue };
 
-            // Auto-calculate TRD when MDD or TRD_P changes
-            if (name === 'MDD' || name === 'TRD_P') {
+            // Adults with MDD = adult population × MDD prevalence (P1). A model
+            // saved before these two fields existed has only an MDD count; it
+            // stays in use while both fields are still blank.
+            if (name === 'adultPopulation' || name === 'MDD_P') {
+                const hasPopulation = newData.adultPopulation !== null && newData.adultPopulation !== undefined;
+                const hasPrevalence = newData.MDD_P !== null && newData.MDD_P !== undefined;
+                if (hasPopulation && hasPrevalence) {
+                    newData.MDD = newData.adultPopulation * (newData.MDD_P / CALCULATION_CONSTANTS.PERCENTAGE_DIVISOR);
+                } else if (hasPopulation || hasPrevalence) {
+                    newData.MDD = null;
+                }
+            }
+
+            // Auto-calculate TRD whenever MDD or TRD_P changes
+            if (name === 'adultPopulation' || name === 'MDD_P' || name === 'TRD_P') {
                 // Only calculate if both MDD and TRD_P are not null
-                if (newData.MDD !== null && newData.TRD_P !== null) {
+                if (newData.MDD !== null && newData.MDD !== undefined && newData.TRD_P !== null) {
                     newData.TRD = newData.MDD * (newData.TRD_P / CALCULATION_CONSTANTS.PERCENTAGE_DIVISOR);
                 } else {
                     newData.TRD = 0;
@@ -203,6 +232,13 @@ const InputsForm = () => {
             return newData;
         });
     };
+
+    // A model saved before P1 has an MDD count but no population/prevalence.
+    const legacyMDDCount = isLegacyMDDCount(formData);
+
+    // Adapts a NumericFormat field to handleInputChange, which expects an
+    // input change event.
+    const numericChange = (name) => (values) => handleInputChange({ target: { name, value: values.value } });
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -447,10 +483,10 @@ const InputsForm = () => {
                                     onChange={handleInputChange}></TextField>
                             </Grid>
                             <Grid item xs={3}>
-                                <Tooltip title="e.g. high utilization, first year, fifth year, aggressive, basecase/upside" arrow>
+                                <Tooltip title="A label to help you find this run later, e.g. 'County base case' or 'Year 5, high uptake'. It doesn't affect the results." arrow>
                                     <TextField
                                         fullWidth
-                                        label="Scenario"
+                                        label="Name for this run"
                                         variant="outlined"
                                         name="motivation"
                                         value={formData.motivation}
@@ -483,47 +519,67 @@ const InputsForm = () => {
                             />
                         </Box>
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                            Enter the number of adults (18+) with MDD in the population of interest and the % with TRD
+                            Enter the adult (18+) population of interest, the % of those adults with MDD, and the % of adults with MDD who have TRD
                         </Typography>
                         <Grid container spacing={3} alignItems="center">
                             <Grid item xs={4}>
                                 <NumericFormat
                                     customInput={TextField}
                                     fullWidth
-                                    label="Adults with MDD"
-                                    name="MDD"
+                                    label="Adult population (18+)"
+                                    name="adultPopulation"
                                     thousandSeparator=","
-                                    value={formData.MDD ?? ''}
-                                    required
-                                    sx={requiredFieldSx(formData.MDD === null || formData.MDD === undefined)}
+                                    allowNegative={false}
+                                    decimalScale={0}
+                                    value={formData.adultPopulation ?? ''}
+                                    onValueChange={numericChange('adultPopulation')}
+                                    required={!legacyMDDCount}
+                                    sx={requiredFieldSx(!legacyMDDCount && (formData.adultPopulation === null || formData.adultPopulation === undefined))}
                                     placeholder="Enter number"
-                                    //onChange={handleInputChange}
-                                    onValueChange={(values) => {
-                                        // Convert empty string to null, otherwise parse as number
-                                        const updatedMDD = values.value === '' ? null : parseFloat(values.value);
-                                        setFormData((prev) => {
-                                            const newData = { ...prev, MDD: updatedMDD };
-                                            // Auto-calculate TRD when MDD changes
-                                            // Only calculate if both MDD and TRD_P are not null
-                                            if (updatedMDD !== null && newData.TRD_P !== null) {
-                                                newData.TRD = updatedMDD * (newData.TRD_P / CALCULATION_CONSTANTS.PERCENTAGE_DIVISOR);
-                                            } else {
-                                                newData.TRD = 0;
-                                            }
-                                            return newData;
-                                        });
-                                    }}
                                     variant="outlined"
                                 />
                             </Grid>
                             <Grid item xs={4}>
-                                <TextField
+                                <NumericFormat
+                                    customInput={TextField}
+                                    fullWidth
+                                    label="MDD prevalence"
+                                    name="MDD_P"
+                                    allowNegative={false}
+                                    isAllowed={({ floatValue }) => floatValue === undefined || floatValue <= 100}
+                                    value={formData.MDD_P ?? ''}
+                                    onValueChange={numericChange('MDD_P')}
+                                    required={!legacyMDDCount}
+                                    sx={requiredFieldSx(!legacyMDDCount && (formData.MDD_P === null || formData.MDD_P === undefined))}
+                                    placeholder="Enter percentage"
+                                    variant="outlined"
+                                    InputProps={{
+                                        endAdornment: <InputAdornment position="end">%</InputAdornment>,
+                                    }}
+                                />
+                            </Grid>
+                            <Grid item xs={4}>
+                                <NumericFormat
+                                    customInput={TextField}
+                                    fullWidth
+                                    label="Adults with MDD (calculated)"
+                                    name="MDD"
+                                    thousandSeparator=","
+                                    decimalScale={0}
+                                    value={formData.MDD ?? ''}
+                                    disabled
+                                    variant="outlined"
+                                />
+                            </Grid>
+                            <Grid item xs={4}>
+                                <NumericFormat
+                                    customInput={TextField}
                                     fullWidth
                                     label="Percentage With TRD"
                                     name="TRD_P"
-                                    type="number"
+                                    allowNegative={false}
                                     value={formData.TRD_P ?? ''}
-                                    onChange={handleInputChange}
+                                    onValueChange={numericChange('TRD_P')}
                                     required
                                     sx={requiredFieldSx(formData.TRD_P === null || formData.TRD_P === undefined)}
                                     placeholder="Enter percentage"
@@ -537,9 +593,10 @@ const InputsForm = () => {
                                 <NumericFormat
                                     customInput={TextField}
                                     fullWidth
-                                    label="Patients with TRD: 2+ Treatment Failures (Calculated)"
+                                    label="Patients with TRD (calculated)"
                                     name="TRD"
                                     thousandSeparator=","
+                                    decimalScale={0}
                                     value={formData.TRD}
                                     disabled
                                     variant="outlined"
@@ -547,7 +604,7 @@ const InputsForm = () => {
                             </Grid>
                         </Grid>
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                            The estimated prevalence of MDD among U.S. adults is 7.4% (SAMHSA, 2026), and among adults with medication-treated MDD, an estimated 30.9% meet criteria for TRD - approximately 1.1% of the U.S. adult population (Zhdanava et al., 2021).
+                            The estimated prevalence of MDD among U.S. adults is 7.4% (SAMHSA, 2026), and among adults with medication-treated MDD, an estimated 30.9% meet criteria for TRD (2+ treatment failures) - approximately 1.1% of the U.S. adult population (Zhdanava et al., 2021).
                         </Typography>
                     </Paper>
 
@@ -569,17 +626,18 @@ const InputsForm = () => {
                         <Grid container spacing={3}>
                             {EXCLUSION_CRITERIA_FIELDS.map(([key, label]) => (
                                 <Grid item xs={12} sm={6} md={4} key={key}>
-                                    <TextField
+                                    <NumericFormat
+                                        customInput={TextField}
                                         fullWidth
                                         label={label}
                                         name={key}
-                                        type="number"
+                                        allowNegative={false}
                                         required
                                         sx={requiredFieldSx(formData[key] === null || formData[key] === undefined)}
                                         placeholder="Enter percentage"
                                         InputProps={{ endAdornment: <InputAdornment position="end">%</InputAdornment> }}
                                         value={formData[key] ?? ''}
-                                        onChange={handleInputChange}
+                                        onValueChange={numericChange(key)}
                                         variant="outlined"
                                     />
                                 </Grid>
@@ -615,7 +673,7 @@ const InputsForm = () => {
                         open={doubleCountingOpen}
                         onClose={() => setDoubleCountingOpen(false)}
                         formData={formData}
-                        onInputChange={handleInputChange}
+                        onNumericChange={numericChange}
                     />
 
                     <Button
@@ -659,6 +717,7 @@ const InputsForm = () => {
                 editingModelId={editingModelId}
                 onUpdate={handleUpdateModel}
                 funnelReady={validateFunnelRequiredStages(funnelState).isValid}
+                resultsPaused={!formValid}
             />
         </Container >
     );

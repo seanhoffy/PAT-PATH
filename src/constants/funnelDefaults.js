@@ -20,7 +20,8 @@ export const AWARENESS_INTEREST_CONTEXTS = [
     { key: 'moderateMixed', label: 'Moderate / Mixed' },
     { key: 'conservativeRural', label: 'Conservative / Rural' },
 ];
-export const DEFAULT_AWARENESS_INTEREST_CONTEXT = 'moderateMixed';
+// Dropdowns start blank: picking a bucket is what fills its stage values (W1).
+export const DEFAULT_AWARENESS_INTEREST_CONTEXT = '';
 
 export const GEOGRAPHIC_ACCESS_CONTEXTS = [
     { key: 'progressiveUrban', label: 'Progressive / Urban' },
@@ -29,10 +30,10 @@ export const GEOGRAPHIC_ACCESS_CONTEXTS = [
     { key: 'conservativeRural', label: 'Conservative / Rural' },
     { key: 'optedOut', label: 'Opted-Out' },
 ];
-export const DEFAULT_GEOGRAPHIC_ACCESS_CONTEXT = 'mixedUrbanSuburban';
+export const DEFAULT_GEOGRAPHIC_ACCESS_CONTEXT = '';
 
-export const AWARENESS_INTEREST_CONTEXT_HELPER_TEXT = "Awareness and interest depend on cultural context (3 buckets, source-backed).";
-export const GEOGRAPHIC_ACCESS_CONTEXT_HELPER_TEXT = "Geographic access depends on population density (5 buckets, source-backed).";
+export const AWARENESS_INTEREST_CONTEXT_HELPER_TEXT = "Awareness and interest depend on cultural context (3 buckets, source-backed). Picking one fills in its Awareness and Interest values below, which you can then edit.";
+export const GEOGRAPHIC_ACCESS_CONTEXT_HELPER_TEXT = "Geographic access depends on population density (5 buckets, source-backed). Picking one fills in its values below, which you can then edit.";
 
 // ---------------------------------------------------------------------------
 // CC-4: Methods preamble (static text block, rendered above Stages 4-9 inputs)
@@ -49,7 +50,7 @@ export const STAGE4_DEFAULT = 47;
 // midpoints (see plan's cross-check notes on rounding).
 export const STAGE4_CONTEXT_DEFAULTS = {
     progressiveUrban: { value: 60, range: '55–65%', rationale: 'Active psychedelic-policy discourse; e.g. Oregon, Colorado metro.', source: '—' },
-    moderateMixed: { value: 47, range: '47%', rationale: 'BCSP National Survey, 2023, n=1,500.', source: 1 },
+    moderateMixed: { value: 47, range: '45–50%', rationale: 'BCSP National Survey, 2023, n=1,500.', source: 1 },
     conservativeRural: { value: 30, range: '25–35%', rationale: 'Low awareness anchor; PRRI 2024 conservative subgroup.', source: 2 },
 };
 // Reference-only row shown alongside the table above; not a selectable dropdown option.
@@ -62,8 +63,9 @@ export const STAGE4_REFERENCE_ROW = {
     source: '—',
 };
 
+export const BOUNDS_EXPLAINER = "Lower and upper bounds don't change the base case. They set the uncertainty range used in the Monte Carlo results at the bottom of the page.";
+
 export const STAGE4_HELPER_TEXT = "47% of adults are aware of psychedelic therapy as a mental health treatment option. Source: UC Berkeley BCSP National Survey, 2023, n=1,500. Demographic gap: 29% of African-American respondents reported recent awareness vs. 47% overall. Please see the table above with other figures which may be more relevant to your setting.";
-export const STAGE4_ADJUSTMENT_CAPTION = "Reduce to 25–35% for conservative or rural areas; increase to 55–65% for progressive urban areas with active psychedelic policy discourse (e.g., Oregon, Colorado metro).";
 
 export const STAGE4_SOURCES = [
     'UC Berkeley Center for the Science of Psychedelics. (2023). Inaugural Berkeley Psychedelics Survey. n=1,500.',
@@ -73,6 +75,7 @@ export const STAGE4_SOURCES = [
 // ---------------------------------------------------------------------------
 // Stage 5 — Interest, Conditional on Stages 3+4. Pre-populates from Awareness/Interest context.
 // ---------------------------------------------------------------------------
+export const STAGE5_TABLE_B_HINT = 'If using Table B, use the "Interest Given Aware" value, not the Combined value. Awareness is already applied in the step above.';
 export const STAGE5_LABEL = 'Interest given awareness — % who would pursue treatment with a realistic decision context (doctor recommendation / legal availability)';
 export const STAGE5_DEFAULT = 47;
 
@@ -86,6 +89,7 @@ export const STAGE5_REFERENCE_ROW = { label: 'Treated pop. + physician rec.', va
 // Combined Stage 4+5 table, displayed read-only on the results page.
 export const STAGE4_5_COMBINED_TABLE = [
     {
+        key: 'progressiveUrban',
         context: 'Progressive / Urban',
         aware: '55–65%',
         interestGivenAware: '50–55%',
@@ -94,15 +98,16 @@ export const STAGE4_5_COMBINED_TABLE = [
         source: '—',
     },
     {
+        key: 'moderateMixed',
         context: 'Moderate / Mixed',
-        aware: '47%',
+        aware: '45–50%',
         interestGivenAware: '45–50%',
-        combined: '21–24%',
+        combined: '20–25%',
         rationale: 'Default; anchored by BCSP awareness + Corrigan conditional interest.',
-        isDefault: true,
         source: 1,
     },
     {
+        key: 'conservativeRural',
         context: 'Conservative / Rural',
         aware: '25–35%',
         interestGivenAware: '30–40%',
@@ -198,15 +203,15 @@ export const STAGE6_TABLE_A_ROWS = [
 // content shown as guidance above the input table, not wired into the funnel
 // math.
 export const STAGE6_GUIDANCE_HEADING = 'Affordability Estimates From Studies';
-export const STAGE6_GUIDANCE_HELPER = "“These are published estimates to inform the values you use below.”";
+export const STAGE6_GUIDANCE_HELPER = "To use one of these estimates, pick the row whose price and context best match your program, and enter its Base Case and Range in the matching Individual or Group row of Table D below. The model uses Table D only.";
 
 export const STAGE6_SPLIT_LABEL = '% of Clients: Individual vs. Group';
-export const STAGE6_SPLIT_HELPER = "This is the % of clients — not the % of sessions — treated under the individual price tier. 'Individual' means one client at a time in the session room; 'Group' means multiple clients share a session. The Group row's % fills in automatically as the remainder. This split also determines Stage 8's individual/group hours-per-client blend, so it's only entered here.";
+export const STAGE6_SPLIT_HELPER = "This is the % of clients — not the % of sessions — treated under the individual price tier. 'Individual' means one client at a time in the session room; 'Group' means multiple clients share a session. The Group row's % fills in automatically as the remainder. This split also determines Provider Capacity's individual/group hours-per-client blend, so it's only entered here.";
 
 export const STAGE6_AFFORDABILITY_ERROR = 'Affordability for Individual is greater than affordability for Group. Individual is the pricier tier, so a higher Base Case % there than Group doesn’t make sense — double-check these two values.';
 export const STAGE6_PRICE_ERROR = 'Price for Group is greater than Price for Individual. Group is meant to be the cheaper tier — double-check these two values.';
 
-export const STAGE6_COLORADO_CAVEAT = "Oregon provides the best available revealed-preference data on psilocybin affordability. We will add information from Colorado's regulated psychedelic program as it becomes available.";
+export const STAGE6_COLORADO_CAVEAT = "We use Oregon as the example because that's where the data are: it provides the best available revealed-preference data on psilocybin affordability. We'll add Colorado's regulated program, and New Mexico's medical program, as data become available. Note that Oregon clients pay out of pocket at private service centers, so Oregon's prices here, and its throughput figures in Provider Capacity, may not carry over to an organized health system such as Kaiser or the VA.";
 
 export const STAGE6_SOURCES = [
     'NIMH / NHIS income-stratified data on adults with depression (citation pending).',
@@ -250,15 +255,14 @@ export const STAGE7_SOURCES = [
 // ---------------------------------------------------------------------------
 // Section A — Facilitator supply
 export const STAGE8_SECTION_A_HEADING = 'Facilitator supply';
-export const STAGE8_FACILITATORS_LABEL = 'Licensed or trained facilitators (headcount)';
-export const STAGE8_FACILITATORS_HELPER = 'Count of facilitators in your target area. If unknown, estimate from existing ketamine clinics (the most likely early adopters).';
+export const STAGE8_FACILITATORS_LABEL = 'How many facilitators do you plan to have? (headcount)';
+export const STAGE8_FACILITATORS_HELPER = "Enter the number you expect to be practicing in your area during the period you're modeling. Where psilocybin therapy isn't available yet, enter the number you plan to train or hire. Staff at existing ketamine clinics are the most likely early adopters.";
 export const STAGE8_FACILITATORS_FTE_NOTE = 'If you already have an FTE figure, enter it here and set the conversion factor to 1.0.';
 
 export const STAGE8_CONVERSION_FACTOR_LABEL = 'Full Time Equivalent (FTE) Conversion Factor';
 export const STAGE8_CONVERSION_FACTOR_DEFAULT = 0.20;
 export const STAGE8_CONVERSION_FACTOR_MIN = 0;
 export const STAGE8_CONVERSION_FACTOR_MAX = 1;
-export const STAGE8_CONVERSION_FACTOR_STEP = 0.05;
 export const STAGE8_CONVERSION_FACTOR_HELPER = 'Fraction of a full-time practice the average facilitator devotes to psilocybin therapy. Oregon surveys suggest most facilitators work part-time or contractually, implying values well below 0.5 — but';
 // Rendered visually distinct (bold/warning color) per spec, so it's kept as
 // its own constant separate from the sentence above.
@@ -273,7 +277,7 @@ export const STAGE8_HOURS_INDIVIDUAL_SOURCE_NOTE = 'Default: Sunstone psilocybin
 
 export const STAGE8_HOURS_GROUP_LABEL = 'Facilitator-hours per client, group protocol';
 export const STAGE8_HOURS_GROUP_DEFAULT = 20.2;
-export const STAGE8_HOURS_GROUP_SOURCE_NOTE = 'Default: Sunstone group-monitoring model.';
+export const STAGE8_HOURS_GROUP_SOURCE_NOTE = 'Default: Sunstone group-monitoring model (Marseille et al. 2023).';
 export const STAGE8_HOURS_GREYED_OUT_NOTE = 'When the group or individual share is 0%, the corresponding box is greyed out.';
 
 export const STAGE8_ADVANCED_DISCLOSURE_LABEL = 'Optional: Annual clinical hours per FTE (default 1,890)';
@@ -326,7 +330,7 @@ export const STAGE8_SITE_GROUP_ADD_LABEL = 'Add a site group';
 export const STAGE8_SITE_GROUP_REMOVE_LABEL = 'Remove site group';
 
 export const STAGE8_SITE_INTERACTION_THRESHOLD = 0.25; // arbitrary per spec, adjustable
-export const STAGE8_SITE_INTERACTION_WARNING = 'The site check binds well below the workforce estimate. If this gap is large, your FTE conversion factor (field 2) may be set too high — site scarcity shows up as facilitators without rooms to work in, i.e., a lower delivering fraction.';
+export const STAGE8_SITE_INTERACTION_WARNING = 'The site check binds well below the workforce estimate. If this gap is large, your FTE conversion factor may be set too high — site scarcity shows up as facilitators without rooms to work in, i.e., a lower delivering fraction.';
 
 // Section C — Computed capacity display
 export const STAGE8_COMPUTED_CAPACITY_HEADING = 'Computed capacity';
@@ -334,14 +338,14 @@ export const STAGE8_METRIC_BLENDED_HOURS_LABEL = 'Blended hours per client';
 export const STAGE8_METRIC_CLIENTS_PER_FTE_LABEL = 'Clients per FTE per year';
 export const STAGE8_METRIC_WORKFORCE_LABEL = 'FTE equivalent x client per FTE';
 export const STAGE8_METRIC_SITE_CHECK_LABEL = 'Capacity (after site check)';
-export const STAGE8_BLANK_STATE_PROMPT = 'Enter the individual/group split (field 3) to compute capacity';
+export const STAGE8_BLANK_STATE_PROMPT = 'Enter the % individual/group split in Can Afford above to compute capacity';
 
-export const STAGE8_BENCHMARK_NOTE = "Benchmark: Oregon's observed throughput is approximately 16 clients per credentialed facilitator per year. That figure reflects early-market demand, not capacity, so the protocol-derived number above should be substantially higher.";
+export const STAGE8_BENCHMARK_NOTE = "Capacity here is calculated from protocol hours, not from Oregon's observed figure of about 16 clients per facilitator per year. Oregon's figure is lower because it reflects early demand, not how many clients a facilitator can serve, so we don't use it.";
 
 // Plain-language capacity-result sentences — numeric parts interpolated in
 // StageCapacity.js. Never render the literal expression min(provider arm,
 // site arm) to users.
-export const STAGE8_CAPACITY_STATEMENT_NO_SITE = "Your area's capacity is the workforce estimate above (or, if you complete the optional site check, the smaller of the two). That figure is compared against your Stage 7 demand; if demand is higher, the model will flag it and offer an optional cap.";
+export const STAGE8_CAPACITY_STATEMENT_NO_SITE = "Your area's capacity is the workforce estimate above (or, if you complete the optional site check, the smaller of the two). That figure is compared against your estimated demand; if demand is higher, the model will flag it and offer an optional cap.";
 export const STAGE8_CAPACITY_STATEMENT_WITH_SITE_PREFIX = "Your area's capacity is the smaller of the workforce estimate and the site check:";
 
 export const STAGE8_SECTION_HELPER_TEXT = "Estimate local capacity here and compare it to your Geographic Accessibility output. If your funnel-estimated demand exceeds capacity, the model will flag it and offer an optional capacity cap.";

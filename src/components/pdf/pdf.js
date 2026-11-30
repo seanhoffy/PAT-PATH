@@ -6,7 +6,7 @@ import {
     FUNNEL_INPUT_CELLS,
 } from '../../constants/funnelDefaults';
 
-const labelFromList = (list, key) => list.find((item) => item.key === key)?.label || key;
+const labelFromList = (list, key) => list.find((item) => item.key === key)?.label || key || '—';
 
 // Define styles for the PDF
 const styles = StyleSheet.create({
@@ -341,7 +341,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                         </View>
                         <View style={styles.infoRow}>
                             <View style={styles.infoColumn}>
-                                <Text style={styles.generalInfoLabel}>Scenario:</Text>
+                                <Text style={styles.generalInfoLabel}>Name for this run:</Text>
                                 <Text style={styles.generalInfoValue}>{formData.motivation || "N/A"}</Text>
                             </View>
                             <View style={styles.infoColumn}>
@@ -364,9 +364,21 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                 <View style={styles.section} wrap={false}>
                     <Text style={styles.sectionTitle}>Prevalence</Text>
                     <View style={styles.inputGrid}>
+                        {formData.adultPopulation != null && (
+                            <View style={styles.inputItem}>
+                                <Text style={styles.label}>Adult Population (18+):</Text>
+                                <Text style={styles.value}>{formData.adultPopulation.toLocaleString()}</Text>
+                            </View>
+                        )}
+                        {formData.MDD_P != null && (
+                            <View style={styles.inputItem}>
+                                <Text style={styles.label}>MDD Prevalence:</Text>
+                                <Text style={styles.value}>{formData.MDD_P}%</Text>
+                            </View>
+                        )}
                         <View style={styles.inputItem}>
                             <Text style={styles.label}>Total MDD Population:</Text>
-                            <Text style={styles.value}>{formData.MDD?.toLocaleString() || "N/A"}</Text>
+                            <Text style={styles.value}>{formData.MDD != null ? Math.round(formData.MDD).toLocaleString() : "N/A"}</Text>
                         </View>
                         <View style={styles.inputItem}>
                             <Text style={styles.label}>TRD Percentage:</Text>
@@ -374,7 +386,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                         </View>
                         <View style={styles.inputItem}>
                             <Text style={styles.label}>TRD Population:</Text>
-                            <Text style={styles.value}>{formData.TRD?.toLocaleString() || "N/A"}</Text>
+                            <Text style={styles.value}>{formData.TRD != null ? Math.round(formData.TRD).toLocaleString() : "N/A"}</Text>
                         </View>
                     </View>
                 </View>
@@ -444,7 +456,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                 {/* Results Section */}
                 <View style={styles.section} wrap={false}>
                     <Text style={styles.sectionTitle}>Results</Text>
-                    <Text style={styles.subtitle}>Trial Exclusion Criteria</Text>
+                    <Text style={styles.subtitle}>Clinical Trial Exclusion Criteria</Text>
                     <View style={styles.resultsGrid}>
                         <View style={styles.resultItem}>
                             <Text style={styles.label}>MDD Population:</Text>
