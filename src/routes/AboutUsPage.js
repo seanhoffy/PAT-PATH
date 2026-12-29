@@ -34,7 +34,7 @@ const TEAM_MEMBERS = [
         role: 'Developer',
         initials: 'SH',
         image: '/sean-hoffmeister.png',
-        bio: 'Sean Hoffmeister, BS, MS, graduated from UCLA with an undergraduate computer science degree and a 3.9 GPA, and is now attending UCLA for his Master\'s of Science in computer science. He worked as an engineering intern at Amazon Web Services this past summerand is ready to start a long career in software after graduation.\n\nHe has worked on many projects in this space, developing web applications for distinct purposes using different frameworks. He loves to code whether at school, work, or to learn. This project has been a great opportunity to develop his skills and gain experience in the field of computer science.'
+        bio: 'Sean Hoffmeister, BS, MS, graduated from UCLA with an undergraduate computer science degree, and is now attending UCLA for his Master\'s of Science in computer science. He worked as an engineering intern at Amazon Web Services this past summer and is ready to start a long career in software after graduation.\n\nHe has worked on many projects in this space, developing web applications for distinct purposes using different frameworks. He loves to code whether at school, work, or to learn. This project has been a great opportunity to develop his skills and gain experience in the field of computer science.'
     },
 ];
 

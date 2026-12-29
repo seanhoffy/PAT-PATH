@@ -11,10 +11,11 @@ import StageCapacity from './StageCapacity';
 import InputsRecapTable from './InputsRecapTable';
 import ScenarioExplorerTable from './ScenarioExplorerTable';
 import DemandDistributionChart from './DemandDistributionChart';
+import SensitivityTornadoChart from './SensitivityTornadoChart';
 import Callout from './Callout';
 import ContextFillDialog from '../dialogs/ContextFillDialog';
 import { useFunnelReducer } from './useFunnelReducer';
-import { deriveFunnelCore, buildFunnelScenario, buildPartialFunnelRows, validateFunnelRequiredStages, getStageInputBounds, getStage6SplitFootnote, getContextFillValues, contextFillWouldOverwrite, stageMatchesContextFill } from '../../utils/funnelCalculations';
+import { deriveFunnelCore, buildFunnelScenario, applyCapacityCapToScenario, getFunnelInputErrors, buildPartialFunnelRows, validateFunnelRequiredStages, getStageInputBounds, getStage6SplitFootnote, getContextFillValues, contextFillWouldOverwrite, stageMatchesContextFill } from '../../utils/funnelCalculations';
 import { AWARENESS_INTEREST_CONTEXTS, GEOGRAPHIC_ACCESS_CONTEXTS } from '../../constants/funnelDefaults';
 
 const CONTEXT_LISTS = {
@@ -60,14 +61,22 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
 
     const {
         funnelInputN,
+        condition,
+        capApplied,
         funnelRows,
         effectiveDemand,
         displayedEffectiveDemand,
         capacityN,
+        capacityRounded,
         capacityReady,
         exceedsCapacity,
         stage8Capacity,
     } = deriveFunnelCore(state, cellValues);
+
+    // Task list item 1: while any stage shows an input error, results are
+    // withheld entirely — the Monte Carlo doesn't run and no figures show.
+    const inputErrors = getFunnelInputErrors(state);
+    const hasInputErrors = inputErrors.length > 0;
 
     // The Monte Carlo simulation (100,000 iterations) is the expensive part
     // of Stage 9 — memoized on just the pieces that feed it, so editing a
@@ -75,13 +84,16 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     // stage4-7/scenario keeps a stable object reference across unrelated
     // dispatches (the reducer only replaces the slice it actually touches),
     // so reference equality here is sufficient — no need to list every field.
-    const scenario = useMemo(
-        () => buildFunnelScenario(funnelInputN, state),
+    const rawScenario = useMemo(
+        () => (hasInputErrors ? null : buildFunnelScenario(funnelInputN, state)),
         // eslint-disable-next-line react-hooks/exhaustive-deps
-        [funnelInputN, state.stage4, state.stage5, state.stage6, state.stage7, state.scenario]
+        [funnelInputN, hasInputErrors, state.funnelInputSelection, state.stage4, state.stage5, state.stage6, state.stage7, state.scenario]
     );
+    // Task list item 2: one cap, applied to every effective-demand figure.
+    const scenario = applyCapacityCapToScenario(rawScenario, capApplied, capacityN);
 
-    const funnelReady = validateFunnelRequiredStages(state).isValid;
+    const requiredValidation = validateFunnelRequiredStages(state);
+    const funnelReady = requiredValidation.isValid;
     const stageInputBounds = getStageInputBounds(state);
 
     // Live "Results so far" preview under each of Stages 4-7 — each bounded
@@ -92,18 +104,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     const stage6PreviewRows = buildPartialFunnelRows(funnelInputN, state, 'stage6');
     const stage7PreviewRows = buildPartialFunnelRows(funnelInputN, state, 'stage7');
 
-    // Lower Bound can't exceed the displayed (possibly capacity-capped)
-    // Effective Demand — the simulated Lower Bound figure is uncapped, so
-    // once a capacity cap pulls Effective Demand below it, showing the raw
-    // simulated number next to it would read as a lower bound above the
-    // estimate. Scoped to this hero display only — the Scenario Explorer
-    // table below keeps showing the uncapped simulated figures.
-    const capApplied = state.stage8.capacityCapApplied && capacityReady;
     const capacityShown = capacityReady && state.stage8.facilitators !== '' && state.stage8.facilitators !== null && state.stage8.facilitators !== undefined;
-
-    const displayConservative = state.stage8.capacityCapApplied
-        ? Math.min(scenario.conservative.effectiveDemand, displayedEffectiveDemand)
-        : scenario.conservative.effectiveDemand;
 
     useEffect(() => {
         if (!onFunnelStateChange) return;
@@ -139,7 +140,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
 
             <Callout>
                 You will need to provide plausible estimates for these values in your location.
-                Reference info and typical ranges are provided if needed. All required fields are light blue.
+                Reference info and typical ranges are provided if needed. Required fields are shaded light blue until you fill them in.
             </Callout>
 
             <ContextFillDialog
@@ -227,7 +228,11 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
             <Typography variant="subtitle1" fontWeight="bold" color="text.secondary" sx={{ mb: 2 }}>
                 “Your realistic annual utilization estimate.”
             </Typography>
-            {funnelReady ? (
+            {hasInputErrors ? (
+                <Alert severity="error" sx={{ mb: 3 }}>
+                    Results are hidden until the input errors in {inputErrors.join(', ')} are fixed.
+                </Alert>
+            ) : funnelReady ? (
                 <>
                     <Paper
                         elevation={3}
@@ -246,10 +251,10 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                         <Box display="flex" alignItems="center" justifyContent="center" gap={3}>
                             <Box sx={{ minWidth: 90 }}>
                                 <Typography variant="caption" sx={{ opacity: 0.85, display: 'block' }}>
-                                    Lower Bound
+                                    10th percentile
                                 </Typography>
                                 <Typography variant="h6" fontWeight="bold">
-                                    {Number(displayConservative || 0).toLocaleString()}
+                                    {Number(scenario.conservative.effectiveDemand || 0).toLocaleString()}
                                 </Typography>
                             </Box>
                             <Typography variant="h2" fontWeight="bold" sx={{ lineHeight: 1.1 }}>
@@ -260,7 +265,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                             </Typography>
                             <Box sx={{ minWidth: 90 }}>
                                 <Typography variant="caption" sx={{ opacity: 0.85, display: 'block' }}>
-                                    Upper Bound
+                                    90th percentile
                                 </Typography>
                                 <Typography variant="h6" fontWeight="bold">
                                     {Number(scenario.optimistic.effectiveDemand || 0).toLocaleString()}
@@ -279,33 +284,42 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
                         >
                             <Typography variant="body1" sx={{ opacity: capApplied ? 1 : 0.85 }}>
                                 Estimated provider capacity:{' '}
-                                <strong>{capacityShown ? `${Math.round(capacityN).toLocaleString()}/yr` : '—'}</strong>
+                                <strong>{capacityShown ? `${capacityRounded.toLocaleString()}/yr` : '—'}</strong>
                                 {!capacityShown && ' (complete Provider Capacity to see this)'}
                             </Typography>
                             {capApplied && (
                                 <Typography variant="body2">
-                                    Capacity cap on: the demand shown above is limited to capacity.
+                                    Capacity cap on: the demand and both percentiles above, Table G and the chart below are all limited to capacity.
                                 </Typography>
                             )}
                         </Box>
                     </Paper>
 
-                    <InputsRecapTable funnelRows={funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(state.stage6)} />
+                    <InputsRecapTable funnelRows={funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(state.stage6)} condition={condition} />
 
                     {!scenario.hasSimulationVariance && (
                         <Alert severity="info" sx={{ mb: 3 }}>
-                            Lower Bound and Upper Bound currently equal the point estimate — add a Low/High range to any stage above to see a realistic spread.
+                            The 10th and 90th percentiles currently equal the base case. Add a Lower/Upper Bound to any stage above to see a realistic spread.
                         </Alert>
                     )}
 
-                    <ScenarioExplorerTable scenario={scenario} />
+                    <ScenarioExplorerTable scenario={scenario} capApplied={capApplied} />
 
                     <DemandDistributionChart
                         simulationRuns={scenario.simulationRuns}
+                        cap={capApplied ? scenario.cap : null}
                         conservative={scenario.conservative}
                         moderate={scenario.moderate}
                         optimistic={scenario.optimistic}
                     />
+
+                    {scenario.hasSimulationVariance && (
+                        <SensitivityTornadoChart
+                            tornado={scenario.tornado}
+                            pointEstimate={scenario.uncappedBaseCase}
+                            capApplied={capApplied}
+                        />
+                    )}
                 </>
             ) : (
                 <Alert severity="info" sx={{ mb: 3 }}>

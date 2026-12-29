@@ -68,7 +68,7 @@ export const stageMatchesContextFill = (stageState, fillValues) =>
  * across Stages 4-9 so "can't exceed 100%" validation reads identically
  * everywhere instead of each stage re-deriving its own check.
  */
-export const isOverHundred = (v) => !isBlank(v) && Number(v) > 100;
+export const isOverHundred = (v) => !isBlank(v) && (Number(v) > 100 || Number(v) < 0);
 
 /**
  * True when a Base Case falls outside its own Lower/Upper Bound — shared by
@@ -79,7 +79,42 @@ export const isOutOfBounds = (low, base, high) => !isBlank(low) && !isBlank(base
     && (Number(base) < Number(low) || Number(base) > Number(high));
 
 /**
+ * Stage-by-stage input errors (Task list item 1). Mirrors exactly what each
+ * stage component flags on screen — a % outside 0-100, or a Base Case outside
+ * its own Lower/Upper Bound — so results can be withheld until every visible
+ * error is cleared. Returns the display names of the stages with errors.
+ */
+export const getFunnelInputErrors = (funnelState) => {
+    if (!funnelState) return [];
+    const errors = [];
+    const simpleStage = (key, name) => {
+        const { value, low, high } = funnelState[key] || {};
+        if ([value, low, high].some(isOverHundred) || isOutOfBounds(low, value, high)) errors.push(name);
+    };
+    simpleStage('stage4', 'Awareness');
+    simpleStage('stage5', 'Interest');
+    const s6 = funnelState.stage6 || {};
+    const ind = s6.individual || {};
+    const grp = s6.group || {};
+    if ([s6.pctIndividual, ind.pct, ind.low, ind.high, grp.pct, grp.low, grp.high].some(isOverHundred)
+        || isOutOfBounds(ind.low, ind.pct, ind.high)
+        || isOutOfBounds(grp.low, grp.pct, grp.high)) {
+        errors.push('Can Afford');
+    }
+    simpleStage('stage7', 'Geographic Accessibility');
+    return errors;
+};
+
+/**
+ * 'TRD' when the funnel starts from a TRD cell, else 'MDD' — drives the
+ * population labels in the funnel plot and recap tables (Task list item 4).
+ */
+export const conditionForSelection = (selection) => (String(selection || '').endsWith('TRD') ? 'TRD' : 'MDD');
+
+/**
  * Percent retained relative to the prior stage's N, rounded to 1 decimal place.
+ * Callers pass UNROUNDED counts (Task list item 25) — computing from rounded
+ * counts showed e.g. "69.7% of prior" for a 70% input on small populations.
  */
 const pctOfPrior = (n, prior) => {
     if (!prior || prior <= 0) return 0;
@@ -149,6 +184,7 @@ export const computeFunnelChain = (startN, { stage4, stage5, stage6, stage7 }) =
         E: Math.round(e),
         F: Math.round(f),
         G: Math.round(g),
+        raw: { C: base, D: d, E: e, F: f, G: g },
     };
 };
 
@@ -158,14 +194,15 @@ export const computeFunnelChain = (startN, { stage4, stage5, stage6, stage7 }) =
  * percentages. Shared by the Inputs Recap, the Scenario Explorer, and the
  * funnel plot so row-shaping logic lives in exactly one place.
  */
-export const buildFunnelRows = (startN, percents) => {
+export const buildFunnelRows = (startN, percents, condition = 'MDD') => {
     const base = Number(startN) || 0;
     const chain = computeFunnelChain(base, percents);
+    const { raw } = chain;
 
     const rows = [
         {
             key: 'C',
-            stage: 'Population with MDD',
+            stage: `Population with ${condition}`,
             type: 'base',
             rate: null,
             n: Math.round(base),
@@ -177,7 +214,7 @@ export const buildFunnelRows = (startN, percents) => {
             type: 'independent',
             rate: percents.stage4,
             n: chain.D,
-            pctOfPrior: pctOfPrior(chain.D, base),
+            pctOfPrior: pctOfPrior(raw.D, raw.C),
         },
         {
             key: 'E',
@@ -185,7 +222,7 @@ export const buildFunnelRows = (startN, percents) => {
             type: 'conditional',
             rate: percents.stage5,
             n: chain.E,
-            pctOfPrior: pctOfPrior(chain.E, chain.D),
+            pctOfPrior: pctOfPrior(raw.E, raw.D),
         },
         {
             key: 'F',
@@ -193,7 +230,7 @@ export const buildFunnelRows = (startN, percents) => {
             type: 'conditional',
             rate: percents.stage6,
             n: chain.F,
-            pctOfPrior: pctOfPrior(chain.F, chain.E),
+            pctOfPrior: pctOfPrior(raw.F, raw.E),
         },
         {
             key: 'G',
@@ -201,7 +238,7 @@ export const buildFunnelRows = (startN, percents) => {
             type: 'conditional',
             rate: percents.stage7,
             n: chain.G,
-            pctOfPrior: pctOfPrior(chain.G, chain.F),
+            pctOfPrior: pctOfPrior(raw.G, raw.F),
         },
     ];
 
@@ -213,7 +250,7 @@ export const buildFunnelRows = (startN, percents) => {
  * vary only Stage 4-7 percentages; the starting N (Stage 1-3 base) is shared
  * across all three columns per the agreed scope.
  */
-export const buildScenarioColumn = (startN, percents) => buildFunnelRows(startN, percents);
+export const buildScenarioColumn = (startN, percents, condition) => buildFunnelRows(startN, percents, condition);
 
 /**
  * Stage 8 — capacity check. Independent of the funnel chain; never multiplies
@@ -331,6 +368,10 @@ export const validateFunnelRequiredStages = (funnelState) => {
     ) {
         return { isValid: false, message: 'Please complete Awareness, Interest, Afford, and Geographic Accessibility before saving or downloading.' };
     }
+    const inputErrors = getFunnelInputErrors(funnelState);
+    if (inputErrors.length > 0) {
+        return { isValid: false, hasInputErrors: true, message: `Please fix the input errors in ${inputErrors.join(', ')} before saving or downloading.` };
+    }
     return { isValid: true };
 };
 
@@ -356,6 +397,7 @@ export const getStage6Value = (stage6) => {
 };
 
 const FUNNEL_STAGE_ORDER = ['stage4', 'stage5', 'stage6', 'stage7'];
+const STAGE_DISPLAY_NAMES = { stage4: 'Awareness', stage5: 'Interest', stage6: 'Can Afford', stage7: 'Geographic Accessibility' };
 
 const isStageFilled = (funnelState, key) => {
     if (key === 'stage6') return isStage6Filled(funnelState?.stage6);
@@ -373,13 +415,16 @@ const isStageFilled = (funnelState, key) => {
 export const buildPartialFunnelRows = (startN, funnelState, upToKey) => {
     const cutoff = FUNNEL_STAGE_ORDER.indexOf(upToKey);
     const percents = {};
+    const erroredStages = getFunnelInputErrors(funnelState);
     for (let i = 0; i <= cutoff; i++) {
         const key = FUNNEL_STAGE_ORDER[i];
         if (!isStageFilled(funnelState, key)) break;
+        // A stage showing an input error gets no bar (Task list item 1).
+        if (erroredStages.includes(STAGE_DISPLAY_NAMES[key])) break;
         percents[key] = key === 'stage6' ? getStage6Value(funnelState.stage6) : Number(funnelState[key].value);
     }
     const filledCount = Object.keys(percents).length;
-    const { rows } = buildFunnelRows(startN, percents);
+    const { rows } = buildFunnelRows(startN, percents, conditionForSelection(funnelState?.funnelInputSelection));
     return rows.slice(0, 1 + filledCount);
 };
 
@@ -481,8 +526,9 @@ export const getStageInputBounds = (funnelState) => {
  * Buckets simulated effective-demand outcomes into `bucketCount` equal-width
  * bins for the distribution histogram.
  */
-export const buildHistogramBuckets = (sortedRuns, bucketCount = 25) => {
-    const values = sortedRuns.map((r) => r.effectiveDemand);
+export const buildHistogramBuckets = (sortedRuns, bucketCount = 25, cap = null) => {
+    // Optional capacity cap (Task list item 2): min() keeps the order sorted.
+    const values = sortedRuns.map((r) => (cap === null || cap === undefined ? r.effectiveDemand : Math.min(r.effectiveDemand, cap)));
     const min = values[0] ?? 0;
     const max = values[values.length - 1] ?? 0;
     const width = (max - min) / bucketCount || 1;
@@ -529,7 +575,8 @@ export const deriveFunnelCore = (funnelState, cellValues) => {
         stage6: stage6Value,
         stage7: funnelState.stage7.value,
     };
-    const { rows: funnelRows, effectiveDemand } = buildFunnelRows(funnelInputN, livePercents);
+    const condition = conditionForSelection(funnelState.funnelInputSelection);
+    const { rows: funnelRows, effectiveDemand } = buildFunnelRows(funnelInputN, livePercents, condition);
 
     const stage8Capacity = computeStage8Capacity(funnelState.stage8, funnelState.stage6?.pctIndividual);
     const capacityReady = stage8Capacity.providerReady;
@@ -552,14 +599,89 @@ export const deriveFunnelCore = (funnelState, cellValues) => {
 
     return {
         funnelInputN,
+        condition,
+        capApplied: !!(funnelState.stage8.capacityCapApplied && capacityReady),
         funnelRows,
         effectiveDemand,
         displayedEffectiveDemand,
         capacityN,
+        capacityRounded: Math.round(capacityN),
         capacityReady,
         exceedsCapacity,
         stage8Capacity,
     };
+};
+
+const correlation = (xs, ys) => {
+    const n = xs.length;
+    if (n === 0) return 0;
+    const mx = xs.reduce((sum, x) => sum + x, 0) / n;
+    const my = ys.reduce((sum, y) => sum + y, 0) / n;
+    let num = 0;
+    let dx2 = 0;
+    let dy2 = 0;
+    for (let i = 0; i < n; i++) {
+        const dx = xs[i] - mx;
+        const dy = ys[i] - my;
+        num += dx * dy;
+        dx2 += dx * dx;
+        dy2 += dy * dy;
+    }
+    const denom = Math.sqrt(dx2 * dy2);
+    return denom > 0 ? num / denom : 0;
+};
+
+const STAGE_ROW_KEYS = { stage4: 'D', stage5: 'E', stage6: 'F', stage7: 'G' };
+
+/**
+ * Sensitivity ("tornado") analysis — restored per Task list item 31 after
+ * its removal in ade4f28. Two things are computed differently and combined:
+ *  - low/high bar ends: hold the other three stages at their base case and
+ *    evaluate only the low/high endpoints of one stage's own range — matches
+ *    the methodology memo's own chart.
+ *  - pctOfSwing ("share of uncertainty"): a variance decomposition over the
+ *    full simulation — the squared Pearson correlation (R²) between each
+ *    stage's sampled rate and the run's effective demand, normalized so the
+ *    four shares sum to 100%. This reproduces the memo's reported shares
+ *    (a plain swing-width ratio does not).
+ *
+ * Stage 6 is compound (Individual + Group arms) and is collapsed to one
+ * equivalent triple via the split weight, so Can afford reads as one bar.
+ * Always computed on uncapped demand: it shows what drives the funnel's
+ * uncertainty, which the capacity cap would otherwise flatten.
+ */
+export const computeTornadoSensitivity = (startN, ranges, simulationRuns) => {
+    const stageMeta = [
+        { key: 'stage4', label: 'Awareness' },
+        { key: 'stage5', label: 'Interest' },
+        { key: 'stage6', label: 'Can afford' },
+        { key: 'stage7', label: 'Geographic Accessibility' },
+    ];
+    const stage6Blend = (field) => ranges.stage6.splitWeight * ranges.stage6.individual[field]
+        + (1 - ranges.stage6.splitWeight) * ranges.stage6.group[field];
+    const effectiveRanges = {
+        ...ranges,
+        stage6: { low: stage6Blend('low'), mode: stage6Blend('mode'), high: stage6Blend('high') },
+    };
+
+    const basePercents = Object.fromEntries(stageMeta.map(({ key }) => [key, effectiveRanges[key].mode]));
+    const outcomes = simulationRuns.map((r) => r.effectiveDemand);
+
+    const results = stageMeta.map(({ key, label }) => {
+        const lowN = buildFunnelRows(startN, { ...basePercents, [key]: effectiveRanges[key].low }).effectiveDemand;
+        const highN = buildFunnelRows(startN, { ...basePercents, [key]: effectiveRanges[key].high }).effectiveDemand;
+
+        const rowKey = STAGE_ROW_KEYS[key];
+        const sampledRates = simulationRuns.map((r) => Number(r.rows.find((row) => row.key === rowKey).rate) || 0);
+        const rSquared = correlation(sampledRates, outcomes) ** 2;
+
+        return { key, label, low: Math.min(lowN, highN), high: Math.max(lowN, highN), swing: Math.abs(highN - lowN), rSquared };
+    });
+
+    const totalRSquared = results.reduce((sum, r) => sum + r.rSquared, 0) || 1;
+    return results
+        .map((r) => ({ ...r, pctOfSwing: Math.round((r.rSquared / totalRSquared) * 1000) / 10 }))
+        .sort((a, b) => b.pctOfSwing - a.pctOfSwing);
 };
 
 /**
@@ -571,7 +693,7 @@ export const deriveFunnelCore = (funnelState, cellValues) => {
  */
 export const buildFunnelScenario = (funnelInputN, funnelState) => {
     const moderatePercents = getModeratePercents(funnelState);
-    const moderate = buildFunnelRows(funnelInputN, moderatePercents);
+    const moderate = buildFunnelRows(funnelInputN, moderatePercents, conditionForSelection(funnelState.funnelInputSelection));
 
     // Monte Carlo Scenario Explorer: a pure, seeded function of
     // (startN, ranges, seed) — reopening a saved model with nothing edited
@@ -590,12 +712,39 @@ export const buildFunnelScenario = (funnelInputN, funnelState) => {
         || simulationRanges.stage6.individual.low !== simulationRanges.stage6.individual.high
         || simulationRanges.stage6.group.low !== simulationRanges.stage6.group.high;
 
+    const tornado = computeTornadoSensitivity(funnelInputN, simulationRanges, simulation.sorted);
+
     return {
         conservative: simulation.conservative,
         moderate,
         optimistic: simulation.optimistic,
         simulationRuns: simulation.sorted,
         hasSimulationVariance,
+        tornado,
+        // Uncapped base case, for the tornado's reference line.
+        uncappedBaseCase: moderate.effectiveDemand,
+    };
+};
+
+/**
+ * Task list item 2: with the capacity cap on, every effective-demand figure —
+ * base case, 10th and 90th percentiles, Table G and the histogram — is
+ * capped at capacity, so they all describe the same quantity. Capping each
+ * percentile is identical to capping every simulated run and then taking
+ * the percentile (min(·, cap) is monotone), so this equals a draw-by-draw
+ * cap. The histogram applies the same cap per run (see buildHistogramBuckets).
+ * Returns the scenario unchanged when the cap is off.
+ */
+export const applyCapacityCapToScenario = (scenario, capApplied, capacityN) => {
+    if (!scenario || !capApplied) return scenario;
+    const cap = Math.round(Number(capacityN) || 0);
+    const capColumn = (col) => ({ ...col, effectiveDemand: Math.min(col.effectiveDemand, cap) });
+    return {
+        ...scenario,
+        conservative: capColumn(scenario.conservative),
+        moderate: capColumn(scenario.moderate),
+        optimistic: capColumn(scenario.optimistic),
+        cap,
     };
 };
 
@@ -610,6 +759,10 @@ export const buildFunnelScenario = (funnelInputN, funnelState) => {
 export const deriveFunnelDisplay = (funnelState, cellValues) => {
     const core = deriveFunnelCore(funnelState, cellValues);
     if (!core) return null;
-    const scenario = buildFunnelScenario(core.funnelInputN, funnelState);
+    const scenario = applyCapacityCapToScenario(
+        buildFunnelScenario(core.funnelInputN, funnelState),
+        core.capApplied,
+        core.capacityN,
+    );
     return { ...core, scenario };
 };

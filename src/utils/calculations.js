@@ -11,10 +11,12 @@ export const calculateTrialResults = (MDD, TRD) => {
 };
 
 /**
- * Calculate real world exclusion percentage
+ * Calculate real world exclusion percentage. Kept unrounded (Task list item
+ * 8) — rounding to a whole percent here made e.g. 43.7% and 44.2% produce
+ * the same count. Results are rounded only for display.
  */
 export const calculateRealExclusionPercentage = (formData) => {
-    return Math.round(
+    return (
         formData.manic_P +
         formData.suicide_P +
         formData.diabetes_P +
@@ -31,7 +33,7 @@ export const calculateRealExclusionPercentage = (formData) => {
  * Calculate comorbid exclusion percentage
  */
 export const calculateComorbidExclusionPercentage = (formData) => {
-    return Math.round(
+    return (
         formData.psycological_P +
         formData.health_P +
         formData.epilepsy_P +

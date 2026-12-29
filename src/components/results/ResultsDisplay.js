@@ -12,7 +12,18 @@ import {
 import FunnelSection from '../funnel/FunnelSection';
 import { cellValuesFromResults } from '../../utils/funnelCalculations';
 
-const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, saving, modelCreatedOn, onFunnelStateChange, initialFunnelState, editingModelId, funnelReady, resultsPaused }) => {
+const SAVE_STATUS_TEXT = {
+    saved: { severity: 'success', text: 'Saved: these inputs match the run saved in History.' },
+    changed: { severity: 'warning', text: 'Unsaved changes: these inputs differ from the run saved in History.' },
+    unsaved: { severity: 'info', text: 'Not saved: this run has not been saved to History.' },
+};
+
+const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, saving, modelCreatedOn, onFunnelStateChange, initialFunnelState, editingModelId, funnelValidation, resultsPaused, saveStatus }) => {
+    const funnelReady = !!funnelValidation?.isValid;
+    const statusInfo = saveStatus ? SAVE_STATUS_TEXT[saveStatus] : null;
+    const saveHint = saveStatus === 'changed'
+        ? (editingModelId ? ' Use "Update Model" to overwrite the saved run, or "Save as New" to keep both.' : ' Use "Save to History" to save them.')
+        : '';
 
     if (!results) return null;
 
@@ -30,8 +41,13 @@ const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, savin
                     </Typography>
                     {modelCreatedOn && (
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                            Model Created On: {modelCreatedOn}
+                            Last calculated: {modelCreatedOn}
                         </Typography>
+                    )}
+                    {statusInfo && (
+                        <Alert severity={statusInfo.severity} sx={{ py: 0, mb: 1 }}>
+                            {statusInfo.text}
+                        </Alert>
                     )}
                 </Grid>
                 <Grid item xs={12} sm={4}>
@@ -100,7 +116,7 @@ const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, savin
                 </Grid>
             </Grid>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-                * Stricter application (more adults excluded) based on trial data.
+                * A fixed 24% of adults with MDD (or TRD): the share who would meet clinical-trial eligibility criteria (Rab et al.). This column does not use the exclusion criteria you enter above; the right-hand column does.
             </Typography>
             <Box sx={{ borderBottom: '2px solid rgba(0, 0, 0, 0.4)', mb: 3 }} />
 
@@ -110,6 +126,11 @@ const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, savin
                 initialState={initialFunnelState}
             />
 
+            {saveStatus === 'changed' && (
+                <Alert severity="warning" sx={{ mt: 4 }}>
+                    {SAVE_STATUS_TEXT.changed.text}{saveHint}
+                </Alert>
+            )}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ mt: 4 }}>
                 <Button
                     color="primary"
@@ -155,8 +176,10 @@ const ResultsDisplay = ({ results, formData, onDownload, onSave, onUpdate, savin
                 )}
             </Stack>
             {!funnelReady && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                    Complete Awareness, Interest, Afford, and Geographic Accessibility above to save or download this model.
+                <Typography variant="body2" color={funnelValidation?.hasInputErrors ? 'error' : 'text.secondary'} sx={{ mt: 1 }}>
+                    {funnelValidation?.hasInputErrors
+                        ? funnelValidation.message
+                        : 'Complete Awareness, Interest, Afford, and Geographic Accessibility above to save or download this model.'}
                 </Typography>
             )}
         </Paper>

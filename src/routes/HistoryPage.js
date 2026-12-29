@@ -151,7 +151,7 @@ const HistoryPage = () => {
                         </Typography>
                         {(model.modelCreatedOn || model.calculatedAt) && (
                             <Typography variant="body2" color="text.secondary">
-                                Model Created On: {model.modelCreatedOn || model.calculatedAt}
+                                Last calculated: {model.modelCreatedOn || model.calculatedAt}
                             </Typography>
                         )}
                         {model.motivation && (
@@ -159,15 +159,13 @@ const HistoryPage = () => {
                                 Name for this run: {model.motivation}
                             </Typography>
                         )}
+                        {/* The contexts are listed by name under Demand Funnel below;
+                            the raw "Population context: x / y" line here showed
+                            internal keys, or just "/" when blank (item 32). */}
                         {model.funnel && (
-                            <>
-                                <Typography variant="body2" color="text.secondary">
-                                    Population context: {model.funnel.contexts?.awarenessInterest} / {model.funnel.contexts?.geographicAccess}
-                                </Typography>
-                                <Typography variant="body2" fontWeight="bold">
-                                    Effective Demand: {model.funnel.effectiveDemand != null ? `${Number(model.funnel.effectiveDemand).toLocaleString()}/yr` : '—'}
-                                </Typography>
-                            </>
+                            <Typography variant="body2" fontWeight="bold">
+                                Effective Demand: {model.funnel.effectiveDemand != null ? `${Number(model.funnel.effectiveDemand).toLocaleString()}/yr` : '—'}
+                            </Typography>
                         )}
                     </Box>
                     <Stack direction="row" spacing={1}>
@@ -255,9 +253,12 @@ const HistoryPage = () => {
                                 </Typography>
                             </Grid>
                             <Grid item xs={12}>
-                                <Typography variant="body2" fontWeight="bold">Comorbid (MDD / TRD)</Typography>
+                                <Typography variant="body2" fontWeight="bold">Overlap-adjusted Real World (MDD / TRD)</Typography>
                                 <Typography variant="body2" color="text.secondary">
                                     {model.outputs?.comorbid?.MDD ? parseInt(model.outputs.comorbid.MDD).toLocaleString() : '—'} / {model.outputs?.comorbid?.TRD ? parseInt(model.outputs.comorbid.TRD).toLocaleString() : '—'}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block' }}>
+                                    From the optional "Refine the adjustment for double counting" dialog. For reference only: the demand funnel does not use it.
                                 </Typography>
                             </Grid>
                         </Grid>
@@ -291,7 +292,7 @@ const HistoryPage = () => {
                                     Individual / group split: {model.funnel.stage6?.pctIndividual === '' || model.funnel.stage6?.pctIndividual == null ? '—' : `${model.funnel.stage6.pctIndividual}%`} individual
                                 </Typography>
                                 <Typography variant="body2" color="text.secondary">
-                                    Estimated annual capacity: {Number(funnelDisplay.capacityN).toLocaleString()}/yr
+                                    Estimated annual capacity: {funnelDisplay.capacityRounded.toLocaleString()}/yr
                                 </Typography>
                                 <Typography variant="body2" fontWeight="bold">
                                     Effective Demand: {Number(funnelDisplay.displayedEffectiveDemand).toLocaleString()}/yr
@@ -300,12 +301,12 @@ const HistoryPage = () => {
                             </Grid>
                             <Grid item xs={12} sm={4}>
                                 <Typography variant="body2" color="text.secondary">Monte Carlo Simulation Results — effective demand</Typography>
-                                <Typography variant="body2" color="text.secondary">Lower Bound: {Number(funnelDisplay.scenario.conservative.effectiveDemand).toLocaleString()}/yr</Typography>
+                                <Typography variant="body2" color="text.secondary">10th percentile: {Number(funnelDisplay.scenario.conservative.effectiveDemand).toLocaleString()}/yr</Typography>
                                 <Typography variant="body2" color="text.secondary">Base Case: {Number(funnelDisplay.scenario.moderate.effectiveDemand).toLocaleString()}/yr</Typography>
-                                <Typography variant="body2" color="text.secondary">Upper Bound: {Number(funnelDisplay.scenario.optimistic.effectiveDemand).toLocaleString()}/yr</Typography>
+                                <Typography variant="body2" color="text.secondary">90th percentile: {Number(funnelDisplay.scenario.optimistic.effectiveDemand).toLocaleString()}/yr</Typography>
                             </Grid>
                         </Grid>
-                        <FunnelRowsTable rows={funnelDisplay.funnelRows} bounds={getStageInputBounds(model.funnel)} stage6SplitFootnote={getStage6SplitFootnote(model.funnel.stage6)} />
+                        <FunnelRowsTable rows={funnelDisplay.funnelRows} bounds={getStageInputBounds(model.funnel)} stage6SplitFootnote={getStage6SplitFootnote(model.funnel.stage6)} condition={funnelDisplay.condition} />
                     </>
                 )}
             </Paper>

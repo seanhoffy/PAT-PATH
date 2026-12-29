@@ -31,7 +31,8 @@ import { CALCULATION_CONSTANTS } from '../constants/calculations';
 import { calculateAllResults, formatResultsForModel, scrollToBottom } from '../utils/calculations';
 import { isStringField, validateFormData, isLegacyMDDCount } from '../utils/formValidation';
 import { validateFunnelRequiredStages } from '../utils/funnelCalculations';
-import { fetchUserModel, updateUserModel, addSavedModel, updateSavedModel, fetchUserFormState, saveUserFormState, clearUserFormState } from '../utils/firebaseHelpers';
+import { fetchUserModel, updateUserModel, addSavedModel, updateSavedModel, fetchSavedModels, fetchUserFormState, saveUserFormState, clearUserFormState } from '../utils/firebaseHelpers';
+import { modelSnapshotKey } from '../utils/modelSnapshot';
 import { getPSTDateTime } from '../utils/dateTimeHelpers';
 import BetaNotice from './BetaNotice';
 
@@ -77,6 +78,9 @@ const InputsForm = () => {
     const [funnelDerived, setFunnelDerived] = useState(null);
     const [restoredFunnelState, setRestoredFunnelState] = useState(null);
     const [editingModelId, setEditingModelId] = useState(null);
+    // Fingerprint of the run as last saved to History (Task list item 27);
+    // null when the current work has never been saved.
+    const [savedSnapshot, setSavedSnapshot] = useState(null);
 
     const handleFunnelStateChange = useCallback((nextFunnelState, derived) => {
         setFunnelState(nextFunnelState);
@@ -114,6 +118,18 @@ const InputsForm = () => {
                 if (currentEditingModelId) {
                     setEditingModelId(currentEditingModelId);
                 }
+                // Compare the restored draft against History, so leftover
+                // edits from an earlier session are flagged as unsaved rather
+                // than passing silently. Baseline: the saved run being edited,
+                // else any saved run the draft exactly matches.
+                if (currentForm && currentResults) {
+                    const savedModels = await fetchSavedModels(user.uid);
+                    const draftKey = modelSnapshotKey(currentForm, currentFunnelState);
+                    const editedModel = currentEditingModelId && savedModels.find((m) => m.id === currentEditingModelId);
+                    const baselineModel = editedModel
+                        || savedModels.find((m) => modelSnapshotKey(m.inputs, m.funnel) === draftKey);
+                    if (baselineModel) setSavedSnapshot(modelSnapshotKey(baselineModel.inputs, baselineModel.funnel));
+                }
             };
             loadModel();
             loadFormState();
@@ -135,6 +151,7 @@ const InputsForm = () => {
         setModelCreatedOn(editModel.modelCreatedOn || editModel.calculatedAt || null);
         setRestoredFunnelState(editModel.funnel || null);
         setEditingModelId(editModel.id);
+        setSavedSnapshot(modelSnapshotKey(editModel.inputs, editModel.funnel));
 
         // Clear the navigation state so refreshing this page doesn't re-trigger it
         navigate('.', { replace: true, state: {} });
@@ -339,6 +356,7 @@ const InputsForm = () => {
 
         // This is now a distinct new saved entry, not the one (if any) we were editing.
         setEditingModelId(null);
+        setSavedSnapshot(modelSnapshotKey(formData, funnelState));
         alert('Model saved to your history.');
     };
 
@@ -366,6 +384,7 @@ const InputsForm = () => {
             return;
         }
 
+        setSavedSnapshot(modelSnapshotKey(formData, funnelState));
         alert('Model updated.');
     };
 
@@ -378,6 +397,7 @@ const InputsForm = () => {
         setResults(null);
         setModelCreatedOn(null);
         setEditingModelId(null);
+        setSavedSnapshot(null);
         setRestoredFunnelState(null);
         setFunnelState(null);
         setFunnelDerived(null);
@@ -388,12 +408,20 @@ const InputsForm = () => {
         }
     };
 
+    // 'saved' | 'changed' | 'unsaved' (never saved) — null until the
+    // results and funnel have loaded, so nothing flashes during hydration.
+    let saveStatus = null;
+    if (results && funnelState) {
+        if (savedSnapshot === null) saveStatus = 'unsaved';
+        else saveStatus = savedSnapshot === modelSnapshotKey(formData, funnelState) ? 'saved' : 'changed';
+    }
+
     return (
         <Container maxWidth="lg" sx={{ py: 4 }}>
             <BetaNotice />
             <Paper elevation={0} sx={{ mb: 3, mt: 2, p: 2.5, backgroundColor: 'white', borderRadius: 2 }}>
                 <Typography variant="body1" sx={{ color: '#023e74', lineHeight: 1.7, fontSize: '1.15rem', fontWeight: 'bold' }}>
-                    This model generates a demand estimate for psilocybin-assisted therapy for Major Depressive Disorder (MDD) and Treatment-Resistant Depression (TRD) in your geographic area. You will need to provide 11 numerical input values and context about your treatment delivery approach.
+                    This model generates a demand estimate for psilocybin-assisted therapy for Major Depressive Disorder (MDD) and Treatment-Resistant Depression (TRD) in your geographic area. You will need to provide your adult population, depression prevalence and exclusion criteria, then estimates for each stage of the demand funnel (awareness, interest, affordability, geographic access and provider capacity) and context about your treatment delivery approach.
                     Most values are required and if necessary you can modify those inputs later based on further research.
                 </Typography>
                 <Typography variant="body1" sx={{ color: '#023e74', lineHeight: 1.7, fontSize: '1.15rem', fontWeight: 'bold', mt: 2 }}>
@@ -404,7 +432,7 @@ const InputsForm = () => {
                     As with any model, the accuracy of the results depends on the quality of your inputs.
                 </Typography>
                 <Typography variant="body1" sx={{ color: '#023e74', lineHeight: 1.7, fontSize: '1.15rem', mt: 2 }}>
-                    All required fields are light blue.
+                    Required fields are shaded light blue until you fill them in.
                 </Typography>
             </Paper>
             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', mt: -2.5, mb: 0.5, gap: 2 }}>
@@ -716,8 +744,9 @@ const InputsForm = () => {
                 initialFunnelState={restoredFunnelState}
                 editingModelId={editingModelId}
                 onUpdate={handleUpdateModel}
-                funnelReady={validateFunnelRequiredStages(funnelState).isValid}
+                funnelValidation={validateFunnelRequiredStages(funnelState)}
                 resultsPaused={!formValid}
+                saveStatus={saveStatus}
             />
         </Container >
     );

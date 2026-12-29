@@ -10,7 +10,7 @@ import { STAGE9_MONTE_CARLO_EXPLAINER } from '../../constants/funnelDefaults';
 // Only the final Effective Demand figure is shown — the per-stage
 // percentages that feed it are already visible above, in the stage inputs
 // and the Inputs Recap table.
-const ScenarioExplorerTable = ({ scenario }) => (
+const ScenarioExplorerTable = ({ scenario, capApplied }) => (
     <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
         <Typography variant="h5" sx={{ mb: 2 }}>Monte Carlo Simulation Results</Typography>
         <Callout title="What is a Monte Carlo simulation?">{STAGE9_MONTE_CARLO_EXPLAINER}</Callout>
@@ -21,7 +21,7 @@ const ScenarioExplorerTable = ({ scenario }) => (
             <TableHeaderRow columns={['Stage', 'Lower Bound', 'Base Case', 'Upper Bound']} />
             <TableBody>
                 <TableRow>
-                    <TableCell sx={{ fontWeight: 'bold' }}>Effective Demand (funnel)</TableCell>
+                    <TableCell sx={{ fontWeight: 'bold' }}>Effective Demand (funnel){capApplied ? ', capped at capacity' : ''}</TableCell>
                     <TableCell sx={{ fontWeight: 'bold' }}>{Number(scenario.conservative.effectiveDemand).toLocaleString()}</TableCell>
                     <TableCell sx={{ fontWeight: 'bold' }}>{Number(scenario.moderate.effectiveDemand).toLocaleString()}</TableCell>
                     <TableCell sx={{ fontWeight: 'bold' }}>{Number(scenario.optimistic.effectiveDemand).toLocaleString()}</TableCell>
@@ -34,6 +34,7 @@ const ScenarioExplorerTable = ({ scenario }) => (
             <Typography component="span" variant="caption" fontWeight="bold">90th percentile</Typography> outcomes of a
             100,000-run Monte Carlo simulation over each stage&apos;s range entered above; Base Case reflects your point
             estimate carried through the same funnel math.
+            {capApplied && ` With the capacity cap on, all three figures are limited to capacity (${Number(scenario.cap).toLocaleString()}/yr).`}
         </Typography>
     </Paper>
 );

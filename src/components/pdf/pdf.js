@@ -245,7 +245,7 @@ const FunnelBarChart = ({ rows }) => {
 
 const RECAP_ROW_KEY_TO_STAGE = { D: 'stage4', E: 'stage5', F: 'stage6', G: 'stage7' };
 
-const FunnelRecapTable = ({ rows, bounds, stage6SplitFootnote }) => {
+const FunnelRecapTable = ({ rows, bounds, stage6SplitFootnote, condition = 'MDD' }) => {
     const boundCell = (rowKey, bound) => {
         const stageKey = RECAP_ROW_KEY_TO_STAGE[rowKey];
         const raw = stageKey ? bounds?.[stageKey]?.[bound] : null;
@@ -265,7 +265,7 @@ const FunnelRecapTable = ({ rows, bounds, stage6SplitFootnote }) => {
                 <Text style={styles.funnelTableHeaderCell}>Lower Bound</Text>
                 <Text style={styles.funnelTableHeaderCell}>Base Case</Text>
                 <Text style={styles.funnelTableHeaderCell}>Upper Bound</Text>
-                <Text style={styles.funnelTableHeaderCell}>People with MDD Retained (Calculated)</Text>
+                <Text style={styles.funnelTableHeaderCell}>People with {condition} Retained (Calculated)</Text>
             </View>
             {rows.map((row) => (
                 <View key={row.key} style={styles.funnelTableRow} wrap={false}>
@@ -292,7 +292,7 @@ const ScenarioExplorerPdfTable = ({ scenario }) => (
             <Text style={styles.funnelTableHeaderCell}>Upper Bound</Text>
         </View>
         <View style={styles.funnelTableRow} wrap={false}>
-            <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>Effective Demand (funnel)</Text>
+            <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>Effective Demand (funnel){scenario.cap !== undefined ? ', capped at capacity' : ''}</Text>
             <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.conservative.effectiveDemand).toLocaleString()}</Text>
             <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.moderate.effectiveDemand).toLocaleString()}</Text>
             <Text style={[styles.funnelTableCell, { fontWeight: 'bold' }]}>{Number(scenario.optimistic.effectiveDemand).toLocaleString()}</Text>
@@ -352,7 +352,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                         {(modelCreatedOn || calculatedAt) && (
                             <View style={styles.infoRow}>
                                 <View style={styles.infoColumn}>
-                                    <Text style={styles.generalInfoLabel}>Model Created On:</Text>
+                                    <Text style={styles.generalInfoLabel}>Last calculated:</Text>
                                     <Text style={styles.generalInfoValue}>{modelCreatedOn || calculatedAt}</Text>
                                 </View>
                             </View>
@@ -535,7 +535,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                                 </View>
                                 <View style={styles.inputItem}>
                                     <Text style={styles.label}>Estimated annual capacity:</Text>
-                                    <Text style={styles.value}>{Number(funnelDisplay.capacityN).toLocaleString()}/yr</Text>
+                                    <Text style={styles.value}>{funnelDisplay.capacityRounded.toLocaleString()}/yr</Text>
                                 </View>
                                 <View style={styles.inputItem}>
                                     <Text style={styles.label}>Capacity cap applied:</Text>
@@ -568,7 +568,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
 
                         <View style={styles.section} wrap={false}>
                             <Text style={styles.sectionTitle}>Inputs Recap</Text>
-                            <FunnelRecapTable rows={funnelDisplay.funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(funnelState.stage6)} />
+                            <FunnelRecapTable rows={funnelDisplay.funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(funnelState.stage6)} condition={funnelDisplay.condition} />
                             <Text style={[styles.value, { fontWeight: 'bold' }]}>
                                 Effective demand: {Number(funnelDisplay.displayedEffectiveDemand).toLocaleString()}/yr
                                 {funnelState.stage8.capacityCapApplied ? ' (capacity cap applied)' : ''}

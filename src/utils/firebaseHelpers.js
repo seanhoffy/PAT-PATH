@@ -76,7 +76,7 @@ const normalizeValue = (value) => {
 /**
  * Normalize an object for comparison by normalizing all values and sorting keys
  */
-const normalizeObject = (obj) => {
+export const normalizeObject = (obj) => {
     if (obj === null || obj === undefined) return null;
     if (typeof obj !== 'object') return normalizeValue(obj);
     if (Array.isArray(obj)) return obj.map(normalizeObject);

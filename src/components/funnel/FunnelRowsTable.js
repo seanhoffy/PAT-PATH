@@ -21,13 +21,13 @@ const boundCell = (bounds, rowKey, bound) => {
 // as a left-justified asterisked footnote below the table rather than its
 // own row — "Can afford" gets a matching asterisk so it's clear which row
 // it explains.
-const FunnelRowsTable = ({ rows, bounds, stage6SplitFootnote }) => (
+const FunnelRowsTable = ({ rows, bounds, stage6SplitFootnote, condition = 'MDD' }) => (
     <>
         <Table size="small">
             <TableHeaderRow
                 columns={bounds
-                    ? ['Stage', 'Lower Bound', 'Base Case', 'Upper Bound', 'People with MDD Retained (Calculated)']
-                    : ['Stage', 'Base Case', 'People with MDD Retained (Calculated)']}
+                    ? ['Stage', 'Lower Bound', 'Base Case', 'Upper Bound', `People with ${condition} Retained (Calculated)`]
+                    : ['Stage', 'Base Case', `People with ${condition} Retained (Calculated)`]}
                 superHeader={bounds ? { label: 'Input Values you Provided', startIndex: 1, span: 3 } : undefined}
             />
             <TableBody>

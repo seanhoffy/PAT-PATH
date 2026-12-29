@@ -475,7 +475,7 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                         </Grid>
                         <Grid item xs={12} sm={6}>
                             <Typography variant="body2" color="text.secondary">Estimated annual capacity</Typography>
-                            <Typography variant="h6">{Number(capacityN || 0).toLocaleString()}/yr</Typography>
+                            <Typography variant="h6">{Math.round(Number(capacityN) || 0).toLocaleString()}/yr</Typography>
                         </Grid>
                     </Grid>
 

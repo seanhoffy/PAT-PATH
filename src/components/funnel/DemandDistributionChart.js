@@ -3,6 +3,7 @@ import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, ReferenceLin
 import { Paper, Typography, Box } from '@mui/material';
 import { COLORS } from '../../constants/colors';
 import { buildHistogramBuckets } from '../../utils/funnelCalculations';
+import useClearRechartsMeasurementSpan from './useClearRechartsMeasurementSpan';
 
 const bucketLabel = (bucket) => `${Math.round(bucket.rangeStart).toLocaleString()}–${Math.round(bucket.rangeEnd).toLocaleString()}`;
 
@@ -33,8 +34,9 @@ const LineKey = ({ color, dashed, label, value }) => (
 // anything a realistic simulation would produce. The bar heights are shown
 // as a percent of all simulation runs rather than a raw count, so the chart
 // reads the same regardless of how many runs were simulated.
-const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optimistic }) => {
-    const buckets = buildHistogramBuckets(simulationRuns, 25);
+const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optimistic, cap = null }) => {
+    useClearRechartsMeasurementSpan();
+    const buckets = buildHistogramBuckets(simulationRuns, 25, cap);
     const totalRuns = simulationRuns.length || 1;
     const data = buckets.map((b) => ({ label: bucketLabel(b), pct: Math.round((b.count / totalRuns) * 1000) / 10 }));
 
@@ -89,6 +91,7 @@ const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optim
             </Box>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                 Dashed lines: the 10th and 90th percentiles of all simulations. Solid line: the base case, the result using your base values at every step (not the average). Lines mark the bar their value falls in.
+                {cap !== null && ` Capacity cap on: every simulated run is limited to capacity (${Number(cap).toLocaleString()}/yr).`}
             </Typography>
         </Paper>
     );

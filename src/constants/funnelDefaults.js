@@ -430,5 +430,5 @@ export const PROBABILITY_TYPES = {
 // ---------------------------------------------------------------------------
 // Shared input validation (every % field across Stages 4-9)
 // ---------------------------------------------------------------------------
-export const PERCENT_OVER_100_ERROR = 'One or more percentage values above cannot exceed 100%.';
+export const PERCENT_OVER_100_ERROR = 'Percentages must be between 0% and 100%.';
 export const BOUNDS_ORDER_ERROR = 'Base Case must fall between the Lower Bound and Upper Bound.';

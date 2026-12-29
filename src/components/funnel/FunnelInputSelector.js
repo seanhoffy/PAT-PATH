@@ -21,6 +21,10 @@ const FunnelInputSelector = ({ cellValues, selection, onChange }) => {
                     ))}
                 </Select>
             </FormControl>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 1, maxWidth: 860, mx: 'auto', textAlign: 'center' }}>
+                MDD counts all adults with major depressive disorder; TRD counts only those with treatment-resistant depression.
+                Trial keeps the fixed 24% that would pass clinical-trial exclusion criteria (Rab et al.); Real-World removes the exclusion criteria you entered above.
+            </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
                 Funnel starting N: <strong>{Number(selectedValue).toLocaleString()}</strong>
             </Typography>
