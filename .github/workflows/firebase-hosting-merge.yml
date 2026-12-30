@@ -13,7 +13,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '24'
 
       - name: Install dependencies
         run: npm ci
@@ -28,4 +28,5 @@ jobs:
           firebaseServiceAccount: '${{ secrets.FIREBASE_SERVICE_ACCOUNT_PSIL_AT_APP }}'
           channelId: live         # PR previews still work; “live” is prod
           projectId: psil-at-app  # Firebase project ID
+          firebaseToolsVersion: '16'  # pinned major; bump deliberately (v16 needs Node >= 22)
           entryPoint: .           # "." because firebase.json is in repo root
