@@ -40,6 +40,31 @@ const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optim
     const totalRuns = simulationRuns.length || 1;
     const data = buckets.map((b) => ({ label: bucketLabel(b), pct: Math.round((b.count / totalRuns) * 1000) / 10 }));
 
+    // One reference line per bar: lines whose values fall in the same bar
+    // share a single line with a combined label (e.g. "Base case / 90th"),
+    // instead of drawing labels on top of each other. The line is solid
+    // black when it includes the base case, dashed gray otherwise.
+    const referenceLines = [];
+    [
+        { name: '10th', value: conservative.effectiveDemand, isBase: false },
+        { name: 'Base case', value: moderate.effectiveDemand, isBase: true },
+        { name: '90th', value: optimistic.effectiveDemand, isBase: false },
+    ].forEach(({ name, value, isBase }) => {
+        const x = bucketLabelForValue(buckets, value);
+        const existing = referenceLines.find((line) => line.x === x);
+        if (existing) {
+            existing.names.push(name);
+            existing.isBase = existing.isBase || isBase;
+        } else {
+            referenceLines.push({ x, names: [name], isBase });
+        }
+    });
+    referenceLines.forEach((line) => {
+        line.label = line.names.join(' / ');
+        line.color = line.isBase ? COLORS.black : COLORS.neutralGray;
+        line.dashed = !line.isBase;
+    });
+
     return (
         <Paper elevation={2} sx={{ p: 3, mb: 3 }}>
             <Typography variant="h5" sx={{ mb: 1 }}>Demand Distribution (100,000 Simulations)</Typography>
@@ -50,7 +75,7 @@ const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optim
             </Box>
             <Box sx={{ width: '100%', height: 460 }}>
                 <ResponsiveContainer>
-                    <BarChart data={data} margin={{ top: 24, bottom: 80, left: 10 }}>
+                    <BarChart data={data} margin={{ top: 24, bottom: 80, left: 10, right: 80 }}>
                         <CartesianGrid strokeDasharray="3 3" />
                         <XAxis
                             dataKey="label"
@@ -69,28 +94,20 @@ const DemandDistributionChart = ({ simulationRuns, conservative, moderate, optim
                         />
                         <Tooltip formatter={(value) => [`${value}%`, 'Share of runs']} />
                         <Bar dataKey="pct" fill={COLORS.primary} />
-                        <ReferenceLine
-                            x={bucketLabelForValue(buckets, conservative.effectiveDemand)}
-                            stroke={COLORS.neutralGray}
-                            strokeDasharray="4 4"
-                            label={{ value: '10th', position: 'top', fill: COLORS.neutralGray, fontSize: 13 }}
-                        />
-                        <ReferenceLine
-                            x={bucketLabelForValue(buckets, moderate.effectiveDemand)}
-                            stroke={COLORS.black}
-                            label={{ value: 'Base case', position: 'top', fontSize: 13 }}
-                        />
-                        <ReferenceLine
-                            x={bucketLabelForValue(buckets, optimistic.effectiveDemand)}
-                            stroke={COLORS.neutralGray}
-                            strokeDasharray="4 4"
-                            label={{ value: '90th', position: 'top', fill: COLORS.neutralGray, fontSize: 13 }}
-                        />
+                        {referenceLines.map((line) => (
+                            <ReferenceLine
+                                key={line.x}
+                                x={line.x}
+                                stroke={line.color}
+                                strokeDasharray={line.dashed ? '4 4' : undefined}
+                                label={{ value: line.label, position: 'top', fill: line.color, fontSize: 13 }}
+                            />
+                        ))}
                     </BarChart>
                 </ResponsiveContainer>
             </Box>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                Dashed lines: the 10th and 90th percentiles of all simulations. Solid line: the base case, the result using your base values at every step (not the average). Lines mark the bar their value falls in.
+                Dashed lines: the 10th and 90th percentiles of all simulations. Solid line: the base case, the result using your base values at every step (not the average). Lines mark the bar their value falls in; values in the same bar share one line.
                 {cap !== null && ` Capacity cap on: every simulated run is limited to capacity (${Number(cap).toLocaleString()}/yr).`}
             </Typography>
         </Paper>

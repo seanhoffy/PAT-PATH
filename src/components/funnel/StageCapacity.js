@@ -146,13 +146,13 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
     const pctEntered = !isBlank(pctIndividual);
 
     let bindComparison = '';
-    if (detail.sitesFilled && detail.providerReady) {
+    if (detail.sitesFilled && detail.capacityEntered) {
         if (detail.siteCapacity < detail.providerCapacity) bindComparison = 'below';
         else if (detail.siteCapacity > detail.providerCapacity) bindComparison = 'above';
         else bindComparison = 'at';
     }
 
-    const showInteractionWarning = detail.sitesFilled && detail.providerReady && detail.providerCapacity > 0
+    const showInteractionWarning = detail.sitesFilled && detail.capacityEntered && detail.providerCapacity > 0
         && detail.siteCapacity < detail.providerCapacity * (1 - STAGE8_SITE_INTERACTION_THRESHOLD);
 
     const siteMode = stage8.siteMode || STAGE8_SITE_MODE_PROGRAM;
@@ -439,13 +439,13 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                 />
                 <MetricCard
                     label={STAGE8_METRIC_WORKFORCE_LABEL}
-                    value={detail.providerReady ? Math.round(detail.providerCapacity).toLocaleString() : '—'}
+                    value={detail.capacityEntered ? Math.round(detail.providerCapacity).toLocaleString() : '—'}
                     sm={detail.sitesFilled ? 3 : 4}
                 />
                 {detail.sitesFilled && (
                     <MetricCard
                         label={STAGE8_METRIC_SITE_CHECK_LABEL}
-                        value={detail.providerReady ? Math.round(detail.capacity).toLocaleString() : '—'}
+                        value={detail.capacityEntered ? Math.round(detail.capacity).toLocaleString() : '—'}
                         sm={3}
                         highlight
                     />
@@ -458,7 +458,7 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
 
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
                 {STAGE8_BENCHMARK_NOTE}
-                {detail.providerReady && (
+                {detail.capacityEntered && (
                     ' ' + (detail.sitesFilled
                         ? `${STAGE8_CAPACITY_STATEMENT_WITH_SITE_PREFIX} ${Math.round(detail.capacity).toLocaleString()} clients per year. That figure is compared against your estimated demand; if demand is higher, the model will flag it and offer an optional cap.`
                         : STAGE8_CAPACITY_STATEMENT_NO_SITE)
@@ -505,6 +505,10 @@ const StageCapacity = ({ stage8, pctIndividual, effectiveDemand, displayedEffect
                         )}
                     </Box>
                 </>
+            ) : detail.providerReady ? (
+                <Alert severity="info" sx={{ mb: 2 }}>
+                    Enter a facilitator headcount and FTE conversion factor above to compare capacity against your Geographic Accessibility funnel-estimated demand. Until then, capacity does not affect any results.
+                </Alert>
             ) : (
                 <Alert severity="info" sx={{ mb: 2 }}>
                     Complete the % Individual/Group split in the Can Afford section above to compare this against your Geographic Accessibility funnel-estimated demand.

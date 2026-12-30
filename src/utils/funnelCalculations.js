@@ -329,7 +329,12 @@ export const computeStage8Capacity = (stage8, pctIndividual) => {
         }
     }
 
-    return { fte, blendedHours, clientsPerFTE, providerCapacity, siteCapacity, totalSites, capacity, bindingArm, providerReady, sitesFilled, siteMode };
+    // A capacity figure only means something once the user has actually
+    // entered a headcount and FTE conversion factor. Blank is "not entered",
+    // not zero facilitators — a typed 0 still counts as entered.
+    const capacityEntered = providerReady && !isBlank(stage8?.facilitators) && !isBlank(stage8?.conversionFactor);
+
+    return { fte, blendedHours, clientsPerFTE, providerCapacity, siteCapacity, totalSites, capacity, bindingArm, providerReady, capacityEntered, sitesFilled, siteMode };
 };
 
 export const capacityExceeded = (finalFunnelN, capacityN) => {
@@ -579,8 +584,11 @@ export const deriveFunnelCore = (funnelState, cellValues) => {
     const { rows: funnelRows, effectiveDemand } = buildFunnelRows(funnelInputN, livePercents, condition);
 
     const stage8Capacity = computeStage8Capacity(funnelState.stage8, funnelState.stage6?.pctIndividual);
-    const capacityReady = stage8Capacity.providerReady;
-    const capacityN = stage8Capacity.capacity ?? 0;
+    // Capacity is only compared (warning, cap) once it has actually been
+    // entered — a blank headcount must never read as zero capacity, or the
+    // cap would pull demand to 0. While not entered, the cap has no effect.
+    const capacityReady = stage8Capacity.capacityEntered;
+    const capacityN = capacityReady ? (stage8Capacity.capacity ?? 0) : 0;
     const exceedsCapacity = capacityReady && capacityExceeded(effectiveDemand, capacityN);
     // Clamp rather than substitute: the cap should only ever pull the
     // displayed figure DOWN toward capacity, never show a stale capacity

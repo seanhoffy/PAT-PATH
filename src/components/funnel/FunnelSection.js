@@ -104,7 +104,7 @@ const FunnelSection = ({ cellValues, onFunnelStateChange, initialState }) => {
     const stage6PreviewRows = buildPartialFunnelRows(funnelInputN, state, 'stage6');
     const stage7PreviewRows = buildPartialFunnelRows(funnelInputN, state, 'stage7');
 
-    const capacityShown = capacityReady && state.stage8.facilitators !== '' && state.stage8.facilitators !== null && state.stage8.facilitators !== undefined;
+    const capacityShown = capacityReady;
 
     useEffect(() => {
         if (!onFunnelStateChange) return;

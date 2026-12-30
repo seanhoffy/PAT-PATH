@@ -292,11 +292,11 @@ const HistoryPage = () => {
                                     Individual / group split: {model.funnel.stage6?.pctIndividual === '' || model.funnel.stage6?.pctIndividual == null ? '—' : `${model.funnel.stage6.pctIndividual}%`} individual
                                 </Typography>
                                 <Typography variant="body2" color="text.secondary">
-                                    Estimated annual capacity: {funnelDisplay.capacityRounded.toLocaleString()}/yr
+                                    Estimated annual capacity: {funnelDisplay.capacityReady ? `${funnelDisplay.capacityRounded.toLocaleString()}/yr` : '— (not entered)'}
                                 </Typography>
                                 <Typography variant="body2" fontWeight="bold">
                                     Effective Demand: {Number(funnelDisplay.displayedEffectiveDemand).toLocaleString()}/yr
-                                    {model.funnel.stage8?.capacityCapApplied ? ' (capacity cap applied)' : ''}
+                                    {funnelDisplay.capApplied ? ' (capacity cap applied)' : ''}
                                 </Typography>
                             </Grid>
                             <Grid item xs={12} sm={4}>

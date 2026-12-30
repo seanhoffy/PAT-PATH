@@ -119,6 +119,10 @@ export const funnelReducer = (state, action) => {
             };
         }
 
+        // A cap left on while the headcount is blank is simply paused (see
+        // deriveFunnelCore) and resumes once a number is re-entered —
+        // switching it off here would drop it mid-edit, e.g. backspacing
+        // "13" to type "12".
         case 'SET_STAGE8_FIELD':
             return { ...state, stage8: { ...state.stage8, [action.field]: action.value } };
 

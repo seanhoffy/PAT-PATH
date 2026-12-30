@@ -535,11 +535,11 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                                 </View>
                                 <View style={styles.inputItem}>
                                     <Text style={styles.label}>Estimated annual capacity:</Text>
-                                    <Text style={styles.value}>{funnelDisplay.capacityRounded.toLocaleString()}/yr</Text>
+                                    <Text style={styles.value}>{funnelDisplay.capacityReady ? `${funnelDisplay.capacityRounded.toLocaleString()}/yr` : '— (not entered)'}</Text>
                                 </View>
                                 <View style={styles.inputItem}>
                                     <Text style={styles.label}>Capacity cap applied:</Text>
-                                    <Text style={styles.value}>{funnelState.stage8.capacityCapApplied ? 'Yes' : 'No'}</Text>
+                                    <Text style={styles.value}>{funnelDisplay.capApplied ? 'Yes' : 'No'}</Text>
                                 </View>
                                 {funnelDisplay.stage8Capacity?.sitesFilled && (
                                     <>
@@ -571,7 +571,7 @@ const MyDocument = ({ formData, results, modelCreatedOn, calculatedAt, funnelSta
                             <FunnelRecapTable rows={funnelDisplay.funnelRows} bounds={stageInputBounds} stage6SplitFootnote={getStage6SplitFootnote(funnelState.stage6)} condition={funnelDisplay.condition} />
                             <Text style={[styles.value, { fontWeight: 'bold' }]}>
                                 Effective demand: {Number(funnelDisplay.displayedEffectiveDemand).toLocaleString()}/yr
-                                {funnelState.stage8.capacityCapApplied ? ' (capacity cap applied)' : ''}
+                                {funnelDisplay.capApplied ? ' (capacity cap applied)' : ''}
                             </Text>
                         </View>
 
